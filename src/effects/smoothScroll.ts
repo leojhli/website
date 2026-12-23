@@ -29,6 +29,12 @@ export function startSmoothScroll() {
   }
 }
 
+/** Goes to the top at once, for a new page; ends any glide still running. */
+export function jumpToTop() {
+  if (lenis) lenis.scrollTo(0, { immediate: true, force: true })
+  else window.scrollTo?.(0, 0)
+}
+
 /** Scrolls the page to an element or offset, gliding when smooth scroll is on. */
 export function smoothScrollTo(target: Element | number) {
   if (lenis) {

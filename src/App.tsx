@@ -7,18 +7,24 @@ import { getContent } from './content/data'
 import { AudioProvider } from './state/audio'
 import { PreferencesProvider } from './state/preferences'
 import { introReady } from './state/intro'
-import { smoothScrollTo } from './effects/smoothScroll'
+import { jumpToTop, smoothScrollTo } from './effects/smoothScroll'
+import { isPage, PAGES, pageOf, type Page } from './state/pages'
 import './modes.css'
 
 // 'lost' is the 404 page, for any address the site does not have.
-type Mode = 'film' | 'quick' | 'lost'
+type Mode = 'film' | Page | 'lost'
 // Each mode loads only its own code: Quickview visitors never download the film.
+const quickview = () => import('./components/ResumePage')
 const loaders = {
   film: () => import('./components/CinematicPortfolio'),
-  quick: () => import('./components/ResumePage'),
+  quick: quickview,
+  experience: quickview,
+  projects: quickview,
   lost: () => import('./components/NotFound'),
 }
-const views = { film: lazy(loaders.film), quick: lazy(loaders.quick), lost: lazy(loaders.lost) }
+const Film = lazy(loaders.film)
+const Quickview = lazy(quickview)
+const Lost = lazy(loaders.lost)
 // Start fetching a mode the moment a visitor shows intent (hover, focus,
 // touch), so by the click it is already here and the switch is instant.
 const fetched = new Map<Mode, Promise<unknown>>()
@@ -28,15 +34,14 @@ const prefetchMode = (mode: Mode) => {
 }
 // The camera mirror loads only when someone opens it.
 const AsciiMirror = lazy(() => import('./components/AsciiMirror'))
-// Quickview is the site; the film is an extra at /film. The old Quickview
-// addresses still open it.
-const paths: Record<Exclude<Mode, 'lost'>, string> = { film: '/film', quick: '/' }
-const pathOf = (mode: Mode) => (mode === 'lost' ? window.location.pathname : paths[mode])
+// Quickview is the site: a home page, /experience and /projects. The film is
+// an extra at /film.
+const pathOf = (mode: Mode) =>
+  mode === 'film' ? '/film' : PAGES.find((item) => item.page === mode)?.path ?? window.location.pathname
 const FILM_PATH = /^\/film\/?$/
-const QUICK_PATH = /^\/(quickview|resume|index\.html)?\/?$/
 const modeOf = (pathname: string): Mode =>
-  FILM_PATH.test(pathname) ? 'film' : QUICK_PATH.test(pathname) ? 'quick' : 'lost'
-const arriving: Record<Mode, string> = { film: 'Entering the film', quick: 'Opening Quickview', lost: 'Page not found' }
+  FILM_PATH.test(pathname) ? 'film' : pageOf(pathname) ?? 'lost'
+const arriving: Record<Mode, string> = { film: 'Entering the film', quick: 'Opening Quickview', experience: 'Opening Experience', projects: 'Opening Projects', lost: 'Page not found' }
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 type ViewTransitionStart = (update: () => void) => {
   finished: Promise<void>
@@ -84,6 +89,14 @@ export default function App() {
       return
     }
     if (target === current.current) return
+    // Between Quickview's own pages there is nothing to load or cover.
+    if (isPage(target) && isPage(current.current)) {
+      if (push) window.history.pushState(null, '', pathOf(target))
+      current.current = target
+      flushSync(() => setMode(target))
+      jumpToTop()
+      return
+    }
     busy.current = true
     const settle = () => {
       busy.current = false
@@ -145,7 +158,7 @@ export default function App() {
   useEffect(() => {
     // The old Quickview addresses settle on the home page's own address.
     const { pathname, search, hash } = window.location
-    if (pathname !== '/' && QUICK_PATH.test(pathname)) window.history.replaceState(null, '', `/${search}${hash}`)
+    if (pathname !== '/' && pageOf(pathname) === 'quick') window.history.replaceState(null, '', `/${search}${hash}`)
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return
@@ -153,9 +166,9 @@ export default function App() {
       if (!link || link.target === '_blank' || link.hasAttribute('download')) return
       const url = new URL(link.href, window.location.href)
       if (url.origin !== window.location.origin || url.hash) return
-      if (!FILM_PATH.test(url.pathname) && !QUICK_PATH.test(url.pathname)) return
+      if (modeOf(url.pathname) === 'lost') return
       event.preventDefault()
-      // The home link on the home page goes back to the top.
+      // A link to the page already open goes back to the top.
       if (modeOf(url.pathname) === current.current) {
         smoothScrollTo(0)
         return
@@ -189,12 +202,11 @@ export default function App() {
     }
   }, [go])
 
-  const View = views[mode]
   return (
     <PreferencesProvider>
       <AudioProvider tracks={getContent().tracks}>
         <Suspense fallback={null}>
-          <View />
+          {mode === 'film' ? <Film /> : mode === 'lost' ? <Lost /> : <Quickview page={mode} />}
           <IntroReady />
         </Suspense>
         <CommandMenu mode={mode} go={navigate} prefetch={prefetchMode} />

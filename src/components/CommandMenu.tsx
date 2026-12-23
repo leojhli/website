@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { getContent } from "../content/data"
 import { COMMAND_MENU_EVENT, commandShortcut, openAsciiMirror } from "../state/commands"
-import { smoothScrollTo } from "../effects/smoothScroll"
-import { openSection } from "../state/sections"
+import { PAGES, type Page } from "../state/pages"
 import "../commands.css"
 
-type Mode = "film" | "quick" | "lost"
+type Mode = "film" | Page | "lost"
 type Command = {
   id: string
   group: "Go to" | "Do" | "Open"
@@ -22,11 +21,6 @@ const c = getContent()
 const filled = (value?: string) => !!value?.trim() && !value.trim().startsWith("[")
 const external = (url: string) => () => void window.open(url, "_blank", "noopener,noreferrer")
 const press = (selector: string) => () => (document.querySelector(selector) as HTMLElement | null)?.click()
-const scrollTo = (id: string) => () => {
-  openSection(id)
-  const section = document.getElementById(id)?.closest("section")
-  if (section) smoothScrollTo(section)
-}
 
 /** Characters of the query found in order; earlier and tighter matches score higher. */
 const score = (query: string, text: string) => {
@@ -83,15 +77,16 @@ export default function CommandMenu({
             { id: "film", group: "Go to", label: "Watch the film", hint: "The cinematic cloister", keywords: "3d animation movie", run: () => go("film") },
           ]
         : [
-            ...(
-              [
-                ["rs-now", "Currently"],
-                ["rs-experience", "Experience"],
-                ["rs-projects", "Projects"],
-                ["rs-education", "Education"],
-                ["rs-contact", "Contact"],
-              ] as const
-            ).map(([id, label]): Command => ({ id, group: "Go to", label, hint: "Section", run: scrollTo(id) })),
+            ...PAGES.filter((item) => item.page !== mode).map(
+              (item): Command => ({
+                id: item.page,
+                group: "Go to",
+                label: item.label,
+                hint: "Page",
+                keywords: item.page === "experience" ? "work education school" : item.page === "quick" ? "contact start" : undefined,
+                run: () => go(item.page),
+              }),
+            ),
             { id: "film", group: "Go to", label: "Watch the film", hint: "The cinematic cloister", keywords: "3d animation movie", run: () => go("film") },
           ]
     const do_: Command[] = [

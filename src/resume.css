@@ -525,3 +525,45 @@ a.rs-hl-link:hover { color: var(--accent); }
 /* Buttons and link pills give a little under the press and spring back. */
 .rs-page :is(.rs-links a, .rs-try, .rs-demo-toggle):active { transform: scale(.96); }
 @media (prefers-reduced-motion: reduce) { .rs-page :is(.rs-links a, .rs-try, .rs-demo-toggle):active { transform: none; } }
+
+/* Links to Quickview's pages, beside the mark. */
+.rs-quickbar { gap: 12px 28px; }
+.rs-quickbar .rs-pages { margin-right: auto; gap: 20px; }
+@media (max-width: 685px) {
+  /* The pages get a row of their own under the mark and the tools. */
+  .rs-quickbar { flex-wrap: wrap; }
+  .rs-quickbar .rs-pages { order: 1; width: 100%; gap: 22px; }
+}
+
+/* The home page: one screen, a line or two for everything. It all arrives
+   together, and nothing on it is tied to scrolling. */
+.rs-page[data-page="quick"] .rs-main { padding-top: 32px; }
+.rs-page[data-page="quick"] .rs-links { margin-top: 16px; gap: 8px; }
+.rs-page[data-page="quick"] .rs-links a { padding: 4px 11px 4px 9px; font-size: 13px; }
+.rs-page[data-page="quick"] .rs-main section { margin-top: 30px; }
+.rs-page[data-page="quick"] .rs-edge-bottom { display: none; }
+.rs-page[data-page="quick"][data-fx] [data-reveal] { transition-duration: .35s; }
+.rs-page[data-page="quick"][data-fx="move"] [data-reveal] { transform: translate3d(0, 10px, 0); filter: none; }
+.rs-page[data-page="quick"][data-fx="move"] [data-reveal][data-shown] { transform: none; }
+.rs-home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.rs-main .rs-home-head h2 { margin: 0; }
+.rs-home-head a { color: var(--rs-muted); font-size: 13px; text-decoration: none; }
+.rs-home-head a:hover { color: var(--rs-fg); }
+.rs-home { display: grid; gap: 10px; list-style: none; }
+.rs-home li { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; align-items: baseline; }
+.rs-home-title { font-weight: 600; }
+.rs-home-brief { grid-column: 1 / -1; color: var(--rs-muted); font-size: 14px; }
+.rs-home-projects { gap: 7px; }
+.rs-home-projects li { display: flex; flex-wrap: wrap; gap: 0 12px; }
+@media (max-width: 560px) {
+  .rs-page[data-page="quick"] .rs-main { padding-top: 26px; }
+  .rs-home li { grid-template-columns: 1fr; }
+}
+
+/* With nothing above it on the home page, the film entry needs no divider. */
+.rs-page[data-page="quick"] .rs-index-film { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* The Projects page lists its projects in the side index; long names trim. */
+@media (min-width: 1180px) {
+  .rs-page[data-page="projects"] .rs-index-label { max-width: 134px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

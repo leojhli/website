@@ -1,7 +1,7 @@
 import { Decrypt } from "./TextFx"
 import { openAsciiMirror } from "../state/commands"
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { getContent, type Experience } from "../content/data"
+import { getContent, type Experience, type Project } from "../content/data"
 import Logo from "./Logo"
 import NameScramble from "./NameScramble"
 import ResumeLink from "./ResumeLink"
@@ -18,6 +18,7 @@ import VisitorCount from "./VisitorCount"
 import Cursor from "./Cursor"
 import { startSmoothScroll } from "../effects/smoothScroll"
 import { OPEN_SECTION } from "../state/sections"
+import { PAGES, type Page } from "../state/pages"
 import "../resume.css"
 import "../cursor.css"
 
@@ -111,12 +112,20 @@ function useFold(open: boolean) {
  * One experience or project. Its heading row opens and closes the bullets
  * (and any demo) below it; links in the row still just open.
  */
-function Entry({ id, accent, title, meta, children }: { id: string; accent?: string; title: ReactNode; meta: ReactNode; children: ReactNode }) {
+function Entry({ id, label, accent, title, meta, children }: { id: string; label: string; accent?: string; title: ReactNode; meta: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(true)
   const body = useFold(open)
+  // A jump from the side index opens the entry it lands on.
+  useEffect(() => {
+    const show = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === id) setOpen(true)
+    }
+    window.addEventListener(OPEN_SECTION, show)
+    return () => window.removeEventListener(OPEN_SECTION, show)
+  }, [id])
   const toggle = () => setOpen((o) => !o)
   return (
-    <li style={tint(accent)} data-open={open}>
+    <li id={id} data-label={label} style={tint(accent)} data-open={open}>
       <div
         className="rs-entry-head rs-entry-fold"
         onClick={(event) => {
@@ -183,16 +192,236 @@ function Fold({
   )
 }
 
-/** Quickview: everything on one quiet page, with no film or waiting. */
-export default function ResumePage() {
+/** A project's name, linked to its source, with where it was built. */
+function ProjectTitle({ item }: { item: Project }) {
+  return (
+    <>
+      {item.repoUrl ? (
+        <PreviewLink className="rs-org" style={tint(item.accent)} href={item.repoUrl} preview={item.preview}>
+          <ContactIcon id="github" />
+          {item.title}
+        </PreviewLink>
+      ) : (
+        item.title
+      )}
+      {item.event && <span className="rs-event">Built @ {item.event}</span>}
+    </>
+  )
+}
+
+const ContactLinks = () => (
+  <p className="rs-links">
+    {contacts.map((item) => (
+      <a
+        key={item.id}
+        style={tint(CONTACT_COLOURS[item.id])}
+        href={item.href}
+        {...(item.id === "email" ? {} : { target: "_blank", rel: "noreferrer" })}
+      >
+        <ContactIcon id={item.id} />
+        {item.label}
+      </a>
+    ))}
+  </p>
+)
+
+/** Who Leo is, what they do and what they've built, in one screen: a line or
+ *  two each, with the details a click away. */
+function Home() {
+  return (
+    <>
+      <div className="rs-intro">
+        <NameScramble />
+      </div>
+      <p className="rs-lead">
+        <PreviewLink className="rs-hl rs-hl-link" style={tint(UW_GOLD)} href={c.education.programUrl} preview={c.education.programPreview}>
+          Computer Engineering
+        </PreviewLink>{" "}
+        @{" "}
+        <Org
+          item={{
+            organization: "Waterloo",
+            logo: c.education.logo,
+            url: c.education.programUrl,
+            accent: UW_GOLD,
+            preview: c.education.programPreview,
+          }}
+        />
+      </p>
+      <ContactLinks />
+
+      <section aria-labelledby="rs-experience">
+        <HomeHeading id="rs-experience" label="Experience" href="/experience" />
+        <ul className="rs-home">
+          {c.experience.map((item) => (
+            <li key={item.id} style={tint(item.accent)}>
+              <span className="rs-home-title">
+                {item.role} @ <Org item={item} />
+              </span>
+              <span className="rs-date">{item.dates}</span>
+              <span className="rs-home-brief">{item.brief}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="rs-projects">
+        <HomeHeading id="rs-projects" label="Projects" href="/projects" />
+        <ul className="rs-home rs-home-projects">
+          {c.projects.map((item) => (
+            <li key={item.id} style={tint(item.accent)}>
+              <span className="rs-home-title">
+                <ProjectTitle item={item} />
+              </span>
+              <span className="rs-home-brief">{item.brief}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+}
+
+const HomeHeading = ({ id, label, href }: { id: string; label: string; href: string }) => (
+  <div className="rs-home-head">
+    <h2 id={id}>{label}</h2>
+    <a href={href} aria-label={`${label} in detail`}>
+      Details →
+    </a>
+  </div>
+)
+
+type FoldProps = (id: string) => { id: string; open: boolean; onToggle: () => void }
+
+function ExperiencePage({ fold }: { fold: FoldProps }) {
+  return (
+    <>
+      <h1>Experience</h1>
+      <section aria-labelledby="rs-experience">
+        <Fold {...fold("rs-experience")} label="Technical">
+          <ol className="rs-entries">
+            {c.experience.map((item) => (
+              <Entry
+                key={item.id}
+                id={`rs-exp-${item.id}`}
+                label={item.organization}
+                accent={item.accent}
+                title={
+                  <>
+                    {item.role} @ <Org item={item} />
+                  </>
+                }
+                meta={<span className="rs-date">{item.dates}</span>}
+              >
+                {(item.points.length ? item.points : [item.summary])
+                  .filter(filled)
+                  .map((point) => (
+                    <p key={point}>
+                      <Rich text={point} accent={item.accent} />
+                    </p>
+                  ))}
+              </Entry>
+            ))}
+          </ol>
+          <div className="rs-sub" role="group" aria-labelledby="rs-other-work">
+            <Fold {...fold("rs-other-work")} label="Non-Technical" sub>
+              <ul className="rs-dash">
+                {c.nonTechnical.map((item) => (
+                  <li key={item.id} className="rs-dated" style={tint(item.accent)}>
+                    <span>
+                      {item.role} @ <Org item={item} />
+                    </span>
+                    <span className="rs-date">{item.dates}</span>
+                  </li>
+                ))}
+              </ul>
+            </Fold>
+          </div>
+        </Fold>
+      </section>
+
+      <section aria-labelledby="rs-education">
+        <Fold {...fold("rs-education")} label="Education">
+          <div className="rs-entry-head">
+            <h3>
+              <Org
+                item={{
+                  organization: c.education.school,
+                  logo: c.education.logo,
+                  url: "https://uwaterloo.ca/",
+                  accent: UW_GOLD,
+                }}
+              />
+            </h3>
+            <span className="rs-date">{c.education.dates}</span>
+          </div>
+          <p>{c.education.degree}</p>
+          <p className="rs-muted">
+            Coursework: {c.education.coursework.join(", ")}
+          </p>
+        </Fold>
+      </section>
+    </>
+  )
+}
+
+function ProjectsPage() {
+  return (
+    <>
+      <h1>Projects</h1>
+      <section aria-label="Projects">
+        <ol className="rs-entries">
+          {c.projects.map((item) => (
+            <Entry
+              key={item.id}
+              id={`rs-project-${item.id}`}
+              label={item.title}
+              accent={item.accent}
+              title={
+                <>
+                  <ProjectTitle item={item} />
+                  {item.demo === "ascii" && (
+                    <button type="button" className="rs-try" onClick={openAsciiMirror}>
+                      Try it live on your camera →
+                    </button>
+                  )}
+                </>
+              }
+              meta={<span className="rs-date rs-tech">{item.technologies.join(" · ")}</span>}
+            >
+              {(item.points?.length ? item.points : [item.summary]).map((point) => (
+                <p key={point}>
+                  <Rich text={point} accent={item.accent} />
+                </p>
+              ))}
+              {item.preview && <ProjectDemo id={item.id} preview={item.preview} label={item.mediaLabel} />}
+            </Entry>
+          ))}
+        </ol>
+      </section>
+    </>
+  )
+}
+
+/** Quickview: a home page that says it all in one screen, and a page each for
+ *  the details of Experience and Projects. No film, no waiting. */
+export default function ResumePage({ page = "quick" }: { page?: Page }) {
   useEffect(() => {
-    document.title = `${c.profile.displayName} — ${c.profile.chineseName}`
-  }, [])
+    const here = PAGES.find((item) => item.page === page)!
+    document.title =
+      page === "quick"
+        ? `${c.profile.displayName} — ${c.profile.chineseName}`
+        : `${here.label} — ${c.profile.displayName}`
+    const canonical = document.querySelector('link[rel="canonical"]')
+    const point = (path: string) => canonical?.setAttribute("href", new URL(path, "https://www.leoli.dev").href)
+    point(here.path)
+    return () => point("/")
+  }, [page])
   useEffect(() => startSmoothScroll(), [])
   // The top edge only blurs once there is text scrolling under it.
   const [scrolled, setScrolled] = useState(false)
-  // Every section can fold away. All start open except Non-Technical, which
-  // lives inside Experience and waits for its own heading to be pressed.
+  // On the detail pages every section can fold away. All start open except
+  // Non-Technical, which lives inside Experience and waits to be pressed.
   const [folds, setFolds] = useState<Record<string, boolean>>({})
   const isOpen = (id: string) => folds[id] ?? id !== "rs-other-work"
   const fold = (id: string) => ({
@@ -214,10 +443,9 @@ export default function ResumePage() {
     window.addEventListener("scroll", check, { passive: true })
     return () => window.removeEventListener("scroll", check)
   }, [])
-  const current = c.experience.filter((item) => /present/i.test(item.dates))
 
   return (
-    <div className="rs-page">
+    <div className="rs-page" data-page={page}>
       <QuickviewBackdrop />
       {/* Text softens as it scrolls under the window's top and bottom edges. */}
       <div className="rs-edge rs-edge-top" data-on={scrolled} aria-hidden="true">
@@ -232,12 +460,19 @@ export default function ResumePage() {
         <i />
         <i />
       </div>
-      <QuickviewScroll />
+      <QuickviewScroll key={page} page={page} />
       <header className="rs-top rs-quickbar">
         <a className="rs-brand" href="/" aria-label="Leo Li, home">
           <Logo />
         </a>
-        <nav aria-label="Main">
+        <nav className="rs-pages" aria-label="Pages">
+          {PAGES.map((item) => (
+            <a key={item.page} href={item.path} aria-current={item.page === page ? "page" : undefined}>
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <nav aria-label="Tools">
           <ResumeLink href={c.contacts.find((x) => x.id === "resume")?.href ?? "/Leo_Li_Resume.pdf"} />
           <ShortcutKeys />
           <ThemeToggle />
@@ -246,162 +481,15 @@ export default function ResumePage() {
         </nav>
       </header>
 
-      <main className="rs-main">
-        <div className="rs-intro">
-          <NameScramble />
-        </div>
-        <p className="rs-lead">
-          <PreviewLink className="rs-hl rs-hl-link" style={tint(UW_GOLD)} href={c.education.programUrl} preview={c.education.programPreview}>
-            Computer Engineering
-          </PreviewLink>{" "}
-          @{" "}
-          <Org
-            item={{
-              organization: "Waterloo",
-              logo: c.education.logo,
-              url: c.education.programUrl,
-              accent: UW_GOLD,
-              preview: c.education.programPreview,
-            }}
-          />
-        </p>
-
-        <section aria-labelledby="rs-now">
-          <Fold {...fold("rs-now")} label="Currently">
-            <ul className="rs-dash">
-              {current.map((item) => (
-                <li key={item.id} style={tint(item.accent)}>
-                  {item.role.toLowerCase()} @ <Org item={item} />
-                  <span className="rs-muted">
-                    , <Rich text={item.summary.charAt(0).toLowerCase() + item.summary.slice(1)} accent={item.accent} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Fold>
-        </section>
-
-        <section aria-labelledby="rs-experience">
-          <Fold {...fold("rs-experience")} label="Experience">
-            <ol className="rs-entries">
-              {c.experience.map((item) => (
-                <Entry
-                  key={item.id}
-                  id={`rs-exp-${item.id}`}
-                  accent={item.accent}
-                  title={
-                    <>
-                      {item.role} @ <Org item={item} />
-                    </>
-                  }
-                  meta={<span className="rs-date">{item.dates}</span>}
-                >
-                  {(item.points.length ? item.points : [item.summary])
-                    .filter(filled)
-                    .map((point) => (
-                      <p key={point}>
-                        <Rich text={point} accent={item.accent} />
-                      </p>
-                    ))}
-                </Entry>
-              ))}
-            </ol>
-            <div className="rs-sub" role="group" aria-labelledby="rs-other-work">
-              <Fold {...fold("rs-other-work")} label="Non-Technical Experience" sub>
-                <ul className="rs-dash">
-                  {c.nonTechnical.map((item) => (
-                    <li key={item.id} className="rs-dated" style={tint(item.accent)}>
-                      <span>
-                        {item.role} @ <Org item={item} />
-                      </span>
-                      <span className="rs-date">{item.dates}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Fold>
-            </div>
-          </Fold>
-        </section>
-
-        <section aria-labelledby="rs-projects">
-          <Fold {...fold("rs-projects")} label="Projects">
-            <ol className="rs-entries">
-              {c.projects.map((item) => (
-                <Entry
-                  key={item.id}
-                  id={`rs-project-${item.id}`}
-                  accent={item.accent}
-                  title={
-                    <>
-                      {item.repoUrl ? (
-                        <PreviewLink className="rs-org" style={tint(item.accent)} href={item.repoUrl} preview={item.preview}>
-                          <ContactIcon id="github" />
-                          {item.title}
-                        </PreviewLink>
-                      ) : (
-                        item.title
-                      )}
-                      {item.event && <span className="rs-event">Built @ {item.event}</span>}
-                      {item.demo === "ascii" && (
-                        <button type="button" className="rs-try" onClick={openAsciiMirror}>
-                          Try it live on your camera →
-                        </button>
-                      )}
-                    </>
-                  }
-                  meta={<span className="rs-date rs-tech">{item.technologies.join(" · ")}</span>}
-                >
-                  {(item.points?.length ? item.points : [item.summary]).map((point) => (
-                    <p key={point}>
-                      <Rich text={point} accent={item.accent} />
-                    </p>
-                  ))}
-                  {item.preview && <ProjectDemo id={item.id} preview={item.preview} label={item.mediaLabel} />}
-                </Entry>
-              ))}
-            </ol>
-          </Fold>
-        </section>
-
-        <section aria-labelledby="rs-education">
-          <Fold {...fold("rs-education")} label="Education">
-            <div className="rs-entry-head">
-              <h3>
-                <Org
-                  item={{
-                    organization: c.education.school,
-                    logo: c.education.logo,
-                    url: "https://uwaterloo.ca/",
-                    accent: UW_GOLD,
-                  }}
-                />
-              </h3>
-              <span className="rs-date">{c.education.dates}</span>
-            </div>
-            <p>{c.education.degree}</p>
-            <p className="rs-muted">
-              Coursework: {c.education.coursework.join(", ")}
-            </p>
-          </Fold>
-        </section>
-
-        <section aria-labelledby="rs-contact">
-          <Fold {...fold("rs-contact")} label="Contact">
-            <p className="rs-links">
-              {contacts.map((item) => (
-                <a
-                  key={item.id}
-                  style={tint(CONTACT_COLOURS[item.id])}
-                  href={item.href}
-                  {...(item.id === "email" ? {} : { target: "_blank", rel: "noreferrer" })}
-                >
-                  <ContactIcon id={item.id} />
-                  {item.label}
-                </a>
-              ))}
-            </p>
-          </Fold>
-        </section>
+      <main key={page} className="rs-main">
+        {page === "quick" ? <Home /> : page === "experience" ? <ExperiencePage fold={fold} /> : <ProjectsPage />}
+        {page !== "quick" && (
+          <section aria-labelledby="rs-contact">
+            <Fold {...fold("rs-contact")} label="Contact">
+              <ContactLinks />
+            </Fold>
+          </section>
+        )}
       </main>
 
       <footer className="rs-foot">

@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { afterIntro } from "../state/intro"
 import { smoothScrollTo } from "../effects/smoothScroll"
 import { openSection } from "../state/sections"
+import type { Page } from "../state/pages"
 
 // What arrives as the reader scrolls, and how. "soft" also comes out of a
 // blur; "pop" grows in. Lists reveal one item after another.
 const REVEALS: [selector: string, style?: "soft" | "pop"][] = [
   [".rs-main h1", "soft"],
+  [".rs-home li"],
   [".rs-lead", "soft"],
-  [".rs-main section > h2", "soft"],
+  [".rs-main section h2", "soft"],
   // Content sits inside each section's fold. Whatever is still waiting when
   // a fold opens is shown by ResumePage, since clipped items can't intersect.
   [".rs-fold-inner > .rs-dash > li"],
@@ -29,8 +31,12 @@ type Section = { id: string; label: string; colour: string }
  * spotlight: a pool of light in the section's colour that glides from entry
  * to entry, while the other entries fall into shade by distance.
  * Visitors who prefer reduced motion get plain fades, with nothing moving.
+ * The home page is one screen meant to be read at a glance, so everything on
+ * it arrives together instead of waiting to be scrolled to, and its index
+ * holds only the way into the film. On the Projects page the index lists the
+ * projects themselves.
  */
-export default function QuickviewScroll() {
+export default function QuickviewScroll({ page: kind }: { page: Page }) {
   const [sections, setSections] = useState<Section[]>([])
   const [active, setActive] = useState(0)
   const chosen = useRef<number | null>(null)
@@ -45,12 +51,20 @@ export default function QuickviewScroll() {
   useEffect(() => {
     const page = document.querySelector<HTMLElement>(".rs-page")
     if (!page) return
-    const heads = [...page.querySelectorAll<HTMLElement>(".rs-main section > h2[id]:not([data-index=\"off\"])")]
+    // Home needs no section index: it is one screen, and the top bar has the pages.
+    const heads =
+      kind === "quick"
+        ? []
+        : [
+            ...page.querySelectorAll<HTMLElement>(
+              kind === "projects" ? ".rs-entries > li[id], #rs-contact" : ".rs-main section h2[id]",
+            ),
+          ]
     setSections(
       heads.map((h) => ({
         id: h.id,
-        label: h.querySelector(".sr-only")?.textContent || h.textContent || "",
-        colour: getComputedStyle(h).getPropertyValue("--h2").trim() || "currentColor",
+        label: h.dataset.label || h.querySelector(".sr-only")?.textContent || h.textContent || "",
+        colour: getComputedStyle(h).getPropertyValue(h.tagName === "LI" ? "--accent" : "--h2").trim() || "currentColor",
       })),
     )
     // With reduced motion, content still arrives, but as a plain fade.
@@ -86,8 +100,12 @@ export default function QuickviewScroll() {
     }
     // Content starts arriving as the opening loader clears.
     const stopWaiting = afterIntro(() => {
+      if (kind === "quick") {
+        for (const element of pending) element.dataset.shown = ""
+        pending = []
+      }
       for (const element of pending) seen?.observe(element)
-    }, 200)
+    }, kind === "quick" ? 0 : 200)
 
     // Progress, the current section, and the introduction's drift.
     let raf = 0
@@ -109,7 +127,7 @@ export default function QuickviewScroll() {
         if (h.getBoundingClientRect().top < line) current = i
       })
       // At the very bottom the last section is current even if it is short.
-      if (max > 0 && window.scrollY >= max - 2) current = heads.length - 1
+      if (max > 0 && window.scrollY >= max - 2) current = Math.max(0, heads.length - 1)
       // A section chosen in the index stays marked while the page glides to
       // it, even where the page cannot scroll its heading all the way up.
       setActive(chosen.current ?? current)
@@ -149,7 +167,7 @@ export default function QuickviewScroll() {
       for (const type of ["wheel", "touchstart", "keydown"]) window.removeEventListener(type, release)
       delete page.dataset.fx
     }
-  }, [])
+  }, [kind])
 
   // Measure the lit entry so the light can glide to it. Fonts arriving late
   // or the window resizing change the labels' widths, so watch the list too.
@@ -178,11 +196,13 @@ export default function QuickviewScroll() {
   const colour = sections[active]?.colour
   return (
     <>
-      <div className="rs-progress" aria-hidden="true" style={colour ? { background: colour } : undefined} />
-      {sections.length > 0 && (
+      {kind !== "quick" && (
+        <div className="rs-progress" aria-hidden="true" style={colour ? { background: colour } : undefined} />
+      )}
+      {(kind === "quick" || sections.length > 0) && (
         <nav
           className="rs-index"
-          aria-label="Sections"
+          aria-label={kind === "quick" ? "More" : "Sections"}
           data-spot={spot ? "on" : undefined}
           data-previewing={hovered !== null && hovered !== active ? "" : undefined}
           style={
@@ -219,7 +239,7 @@ export default function QuickviewScroll() {
                     chosen.current = i
                     setActive(i)
                     openSection(section.id)
-                    const target = document.getElementById(section.id)?.closest("section")
+                    const target = document.getElementById(section.id)?.closest("li, section")
                     if (target) smoothScrollTo(target)
                   }}
                 >

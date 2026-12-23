@@ -15,6 +15,14 @@
     {
       "source": "/film",
       "destination": "/index.html"
+    },
+    {
+      "source": "/experience",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects",
+      "destination": "/index.html"
     }
   ],
   "headers": [

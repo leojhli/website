@@ -456,7 +456,22 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     assert.ok(page, "Quickview is the home page")
     assert.equal(r.w.document.querySelector(".cine-portfolio"), null)
     assert.equal(r.w.document.querySelector("[data-controlled-scene]"), null, "no 3D scene in Quickview")
-    for (const text of [/Fast Multipole Attention/, /372 gesture recordings/, /Slurm/, /312 ms to 115 ms/, /Groq Whisper/, /Computer Engineering/])
+    // The home page has everything at a glance, and the detail lives a click away.
+    const visit = (path) =>
+      act(async () => page.querySelector(`.rs-pages a[href="${path}"]`).dispatchEvent(new r.w.MouseEvent("click", { bubbles: true, cancelable: true })))
+    for (const text of [/Computer Engineering/, /UW Reality Labs/, /WATcloud/, /BetaGo/, /Scriba/, /YC Hackathon/])
+      assert.match(page.textContent, text)
+    assert.equal(page.querySelectorAll("#rs-experience, #rs-projects").length, 2)
+    assert.equal(page.querySelectorAll(".rs-home li").length, 8, "a line for every role and project")
+    assert.doesNotMatch(page.textContent, /372 gesture recordings/)
+    assert.equal(page.querySelectorAll(".rs-links a svg.contact-icon").length, 5, "contact links are on the home page")
+    const program = page.querySelector("a.rs-hl-link")
+    assert.equal(program.getAttribute("href"), "https://uwaterloo.ca/future-students/programs/computer-engineering")
+    await visit("/experience")
+    assert.equal(r.w.location.pathname, "/experience")
+    assert.match(r.w.document.title, /^Experience/)
+    assert.equal(page.querySelector('.rs-pages [aria-current="page"]').textContent, "Experience")
+    for (const text of [/Fast Multipole Attention/, /372 gesture recordings/, /Slurm/])
       assert.match(page.textContent, text)
     // The Skills section is gone.
     assert.equal(r.w.document.getElementById("rs-skills"), null)
@@ -464,7 +479,7 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     // Every section folds from its heading. Non-Technical lives inside
     // Experience, starts closed, and disappears when Experience closes.
     const toggle = (id) => page.querySelector(`#${id} > button.rs-fold`)
-    for (const id of ["rs-now", "rs-experience", "rs-projects", "rs-education", "rs-contact"])
+    for (const id of ["rs-experience", "rs-education", "rs-contact"])
       assert.equal(toggle(id).getAttribute("aria-expanded"), "true", `${id} starts open`)
     const experience = page.querySelector("#rs-experience-body")
     assert.ok(experience.contains(toggle("rs-other-work")), "Non-Technical sits inside Experience")
@@ -478,6 +493,12 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     assert.ok(experience.hasAttribute("inert"), "closing Experience hides Non-Technical too")
     await act(async () => toggle("rs-experience").click())
     assert.ok(!experience.hasAttribute("inert"))
+    assert.equal(page.querySelectorAll('#rs-experience-body .rs-entries > li > .rs-entry-fold').length, 3)
+    const labMarks = [...page.querySelectorAll("mark.rs-hl")].map((m) => m.textContent)
+    assert.ok([...page.querySelectorAll(".rs-term")].some((t) => t.textContent === "Basalt VI-SLAM"))
+    await visit("/projects")
+    assert.equal(r.w.location.pathname, "/projects")
+    for (const text of [/312 ms to 115 ms/, /Groq Whisper/]) assert.match(page.textContent, text)
     // Each experience and project folds on its own from its heading row.
     const betagoBody = page.querySelector("#rs-project-betago-body")
     const betagoToggle = page.querySelector('[aria-controls="rs-project-betago-body"]')
@@ -487,16 +508,16 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     assert.ok(!page.querySelector("#rs-project-video-to-ascii-body")?.hasAttribute("inert"), "other projects stay open")
     await act(async () => betagoBody.closest("li").querySelector(".rs-entry-head").click())
     assert.ok(!betagoBody.hasAttribute("inert"), "clicking the heading row reopens it")
-    assert.equal(page.querySelectorAll('#rs-experience-body .rs-entries > li > .rs-entry-fold').length, 3)
     // Key numbers are highlighted with their meaning, not just the digits.
-    const marks = [...page.querySelectorAll("mark.rs-hl")].map((m) => m.textContent)
+    const marks = [...labMarks, ...[...page.querySelectorAll("mark.rs-hl")].map((m) => m.textContent)]
     for (const expected of ["372 gesture recordings", "22 JSON files", "7 shared Slurm compute and login nodes", "95%", "(2.70×)", "500 columns", "30 FPS"])
       assert.ok(marks.includes(expected), `highlights "${expected}" (got ${marks.join(", ")})`)
     assert.ok(!marks.some((m) => /^9×?$/.test(m)), "9×9 is part of a name, not a metric")
-    assert.ok([...page.querySelectorAll(".rs-term")].some((t) => t.textContent === "Basalt VI-SLAM"))
     // Hovering a link shows a preview of where it goes; leaving hides it.
     const hover = async (node, type) =>
       act(async () => node.dispatchEvent(new r.w.MouseEvent(type, { bubbles: type !== "mouseenter" && type !== "mouseleave", clientX: 300 })))
+    await act(async () => { r.w.history.back(); await new Promise((resolve) => setTimeout(resolve, 50)) })
+    assert.equal(r.w.location.pathname, "/experience", "Back returns to the page before")
     const labs = [...page.querySelectorAll("a.rs-org")].find((a) => a.textContent.includes("UW Reality Labs"))
     assert.equal(labs.getAttribute("href"), "https://uwrealitylabs.com/")
     assert.equal(page.querySelector(".pv-card"), null)
@@ -504,11 +525,12 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     assert.equal(page.querySelector('.pv-card[data-kind="logo"] img').getAttribute("src"), "/logos/uw-reality-labs-lg.webp")
     await hover(labs, "mouseout")
     assert.equal(page.querySelector(".pv-card"), null)
-    const program = page.querySelector("a.rs-hl-link")
-    assert.equal(program.getAttribute("href"), "https://uwaterloo.ca/future-students/programs/computer-engineering")
-    await hover(program, "mouseover")
+    await visit("/")
+    const lead = page.querySelector("a.rs-hl-link")
+    await hover(lead, "mouseover")
     assert.equal(page.querySelector('.pv-card[data-kind="image"] img').getAttribute("src"), "/previews/uw-computer-engineering.webp")
-    await hover(program, "mouseout")
+    await hover(lead, "mouseout")
+    await visit("/projects")
     const betago = [...page.querySelectorAll(".rs-entry-head h3 a")].find((a) => a.textContent.includes("BetaGo"))
     await hover(betago, "mouseover")
     assert.equal(page.querySelector('.pv-card[data-kind="video"] video').getAttribute("src"), "/projects/betago.mp4")
@@ -560,6 +582,18 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     assert.equal(old.w.location.pathname, "/")
   } finally {
     await old.cleanup()
+  }
+})
+
+test("Experience and Projects open at their own addresses", async () => {
+  for (const [path, heading] of [["/experience", "Experience"], ["/projects/", "Projects"]]) {
+    const r = await mount({ path })
+    try {
+      assert.equal(r.w.document.querySelector(".rs-main h1").textContent, heading)
+      assert.equal(r.w.document.querySelector(".nf-page"), null)
+    } finally {
+      await r.cleanup()
+    }
   }
 })
 

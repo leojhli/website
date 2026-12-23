@@ -28,7 +28,9 @@ export type Experience = {
   dates: string
   /** One line for the film's Experience chapter. */
   summary: string
-  /** Full résumé bullets, listed in résumé mode. */
+  /** A few words for the home page. */
+  brief: string
+  /** Full résumé bullets, listed on the Experience page. */
   points: string[]
 }
 /** 3D landmark that stands for a project on the Projects planet. */
@@ -37,6 +39,8 @@ export type Project = {
   id: string
   landmark?: Landmark
   title: string
+  /** A few words for the home page. */
+  brief: string
   summary: string
   technologies: string[]
   /** Full résumé bullets, listed in résumé mode. */
@@ -112,6 +116,7 @@ const content = {
   experience: [
     {
       id: "fma-research",
+      brief: "Cutting Transformer attention from O(n²) to O(n log n)",
       role: "Undergraduate Researcher",
       organization: "University of Waterloo",
       logo: "/logos/uwaterloo.webp",
@@ -128,6 +133,7 @@ const content = {
     },
     {
       id: "watcloud",
+      brief: "Keeping a student-run GPU cluster's nodes from filling their disks",
       role: "Software Engineer",
       organization: "WATcloud (WATonomous)",
       logo: "/logos/watonomous.webp",
@@ -144,6 +150,7 @@ const content = {
     },
     {
       id: "uw-reality-labs",
+      brief: "Bringing VI-SLAM head tracking to the Qualcomm RB5",
       role: "Software Engineer",
       organization: "UW Reality Labs",
       logo: "/logos/uw-reality-labs.webp",
@@ -202,6 +209,7 @@ const content = {
   projects: [
     {
       id: "betago",
+      brief: "Go engine with its neural net written from scratch",
       landmark: "lighthouse",
       title: "BetaGo",
       accent: "#45ac7b",
@@ -222,6 +230,7 @@ const content = {
     },
     {
       id: "video-to-ascii",
+      brief: "React component that renders video as text, live",
       landmark: "observatory",
       title: "Video to ASCII",
       accent: "#00aab8",
@@ -240,6 +249,7 @@ const content = {
     },
     {
       id: "did-you-even-listen",
+      brief: "Obsidian plugin that finds gaps in your notes",
       preview: { kind: "demo", src: "/projects/product/did-you-even-listen.mp4", poster: "/projects/product/did-you-even-listen.webp", caption: "Did You Even Listen in Obsidian" },
       video: "/projects/product/did-you-even-listen.mp4",
       poster: "/projects/product/did-you-even-listen.webp",
@@ -260,6 +270,7 @@ const content = {
     },
     {
       id: "scriba",
+      brief: "Learn a language from any YouTube video",
       preview: { kind: "demo", src: "/projects/scriba-demo-loop.mp4", poster: "/projects/scriba-demo-loop.webp", caption: "Scriba demo" },
       video: "/projects/scriba-demo-loop.mp4",
       poster: "/projects/scriba-demo-loop.webp",
@@ -280,6 +291,7 @@ const content = {
     },
     {
       id: "roboflow-frame-timing",
+      brief: "Benchmark of frames lost to bursty video",
       preview: { kind: "demo", src: "/projects/product/roboflow-frame-timing.mp4", poster: "/projects/product/roboflow-frame-timing.webp", caption: "auto + WAIT on a bursty camera" },
       video: "/projects/product/roboflow-frame-timing.mp4",
       poster: "/projects/product/roboflow-frame-timing.webp",
