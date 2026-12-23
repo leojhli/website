@@ -55,9 +55,10 @@ function Org({ item }: { item: Pick<Experience, "organization" | "logo" | "url" 
   )
 }
 
-const Chevron = () => (
-  <svg className="rs-fold-chevron" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-    <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+/** Points at its heading while closed, and turns to point down when open. */
+const Triangle = () => (
+  <svg className="rs-fold-mark" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+    <path d="M2.5 1.5 8 5 2.5 8.5Z" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
   </svg>
 )
 
@@ -112,7 +113,7 @@ function useFold(open: boolean) {
  * (and any demo) below it; links in the row still just open.
  */
 function Entry({ id, accent, title, meta, children }: { id: string; accent?: string; title: ReactNode; meta: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const body = useFold(open)
   const toggle = () => setOpen((o) => !o)
   return (
@@ -124,7 +125,6 @@ function Entry({ id, accent, title, meta, children }: { id: string; accent?: str
         }}
       >
         <h3>
-          {title}
           <button
             type="button"
             className="rs-fold rs-entry-toggle"
@@ -133,8 +133,9 @@ function Entry({ id, accent, title, meta, children }: { id: string; accent?: str
             aria-label={open ? "Hide details" : "Show details"}
             onClick={toggle}
           >
-            <Chevron />
+            <Triangle />
           </button>
+          {title}
         </h3>
         {meta}
       </div>
@@ -172,8 +173,8 @@ function Fold({
     <>
       <Heading id={id} className={sub ? "rs-subhead" : undefined} data-index={sub ? "off" : undefined} data-open={open}>
         <button type="button" className="rs-fold" aria-expanded={open} aria-controls={`${id}-body`} onClick={onToggle}>
+          <Triangle />
           <Decrypt text={label} />
-          <Chevron />
         </button>
       </Heading>
       <div ref={body} id={`${id}-body`} className="rs-fold-body" data-open={open} inert={!open}>
@@ -191,14 +192,13 @@ export default function ResumePage() {
   useEffect(() => startSmoothScroll(), [])
   // The top edge only blurs once there is text scrolling under it.
   const [scrolled, setScrolled] = useState(false)
-  // Every section can fold away. All start open except Non-Technical, which
-  // lives inside Experience and waits for its own heading to be pressed.
+  // Everything starts folded, so the whole page is a short list of headings.
   const [folds, setFolds] = useState<Record<string, boolean>>({})
-  const isOpen = (id: string) => folds[id] ?? id !== "rs-other-work"
+  const isOpen = (id: string) => folds[id] ?? false
   const fold = (id: string) => ({
     id,
     open: isOpen(id),
-    onToggle: () => setFolds((all) => ({ ...all, [id]: !(all[id] ?? id !== "rs-other-work") })),
+    onToggle: () => setFolds((all) => ({ ...all, [id]: !all[id] })),
   })
   useEffect(() => {
     const open = (event: Event) => {

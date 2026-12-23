@@ -465,7 +465,9 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     // Experience, starts closed, and disappears when Experience closes.
     const toggle = (id) => page.querySelector(`#${id} > button.rs-fold`)
     for (const id of ["rs-now", "rs-experience", "rs-projects", "rs-education", "rs-contact"])
-      assert.equal(toggle(id).getAttribute("aria-expanded"), "true", `${id} starts open`)
+      assert.equal(toggle(id).getAttribute("aria-expanded"), "false", `${id} starts closed`)
+    await act(async () => toggle("rs-experience").click())
+    await act(async () => toggle("rs-projects").click())
     const experience = page.querySelector("#rs-experience-body")
     assert.ok(experience.contains(toggle("rs-other-work")), "Non-Technical sits inside Experience")
     assert.equal(toggle("rs-other-work").getAttribute("aria-expanded"), "false")
@@ -481,12 +483,12 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     // Each experience and project folds on its own from its heading row.
     const betagoBody = page.querySelector("#rs-project-betago-body")
     const betagoToggle = page.querySelector('[aria-controls="rs-project-betago-body"]')
-    assert.equal(betagoToggle.getAttribute("aria-expanded"), "true")
+    assert.equal(betagoToggle.getAttribute("aria-expanded"), "false", "entries start closed too")
     await act(async () => betagoToggle.click())
-    assert.ok(betagoBody.hasAttribute("inert"))
-    assert.ok(!page.querySelector("#rs-project-video-to-ascii-body")?.hasAttribute("inert"), "other projects stay open")
+    assert.ok(!betagoBody.hasAttribute("inert"))
+    assert.ok(page.querySelector("#rs-project-video-to-ascii-body").hasAttribute("inert"), "other projects stay closed")
     await act(async () => betagoBody.closest("li").querySelector(".rs-entry-head").click())
-    assert.ok(!betagoBody.hasAttribute("inert"), "clicking the heading row reopens it")
+    assert.ok(betagoBody.hasAttribute("inert"), "clicking the heading row closes it again")
     assert.equal(page.querySelectorAll('#rs-experience-body .rs-entries > li > .rs-entry-fold').length, 3)
     // Key numbers are highlighted with their meaning, not just the digits.
     const marks = [...page.querySelectorAll("mark.rs-hl")].map((m) => m.textContent)

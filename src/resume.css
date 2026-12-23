@@ -173,7 +173,6 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 
 
 .rs-main h2 { display: flex; align-items: center; gap: 10px; color: var(--rs-fg); }
-.rs-main h2::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--h2, var(--accent)); }
 #rs-now { --h2: #45ac7b; }
 #rs-experience { --h2: #9b85d7; }
 #rs-projects { --h2: #00aab8; }
@@ -184,9 +183,11 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 /* Every section folds: its heading is a button, and the body eases shut.
    Non-Technical sits inside Experience's body, so it closes along with it. */
 .rs-fold { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-.rs-fold-chevron { color: var(--rs-muted); transition: transform .45s cubic-bezier(.16, 1, .3, 1), color .15s ease; }
-.rs-fold:hover .rs-fold-chevron { color: var(--rs-fg); }
-.rs-fold[aria-expanded="true"] .rs-fold-chevron { transform: rotate(180deg); }
+/* A triangle in the section's or entry's colour: it points at the heading
+   while closed and turns to point down when open. */
+.rs-fold-mark { flex: none; color: var(--h2, var(--accent)); transition: transform .45s cubic-bezier(.16, 1, .3, 1), color .15s ease; }
+.rs-fold:hover .rs-fold-mark { color: var(--rs-fg); }
+.rs-fold[aria-expanded="true"] .rs-fold-mark { transform: rotate(90deg); }
 .rs-fold-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .55s cubic-bezier(.16, 1, .3, 1), opacity .4s ease; }
 .rs-fold-body > * { min-height: 0; overflow: hidden; }
 .rs-fold-body[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
@@ -200,24 +201,30 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 @media print { .rs-fold-body > * { overflow: visible; } }
 .rs-sub { margin-top: 24px; }
 .rs-main .rs-subhead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font: 500 11px/1.2 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--rs-fg); }
-.rs-main .rs-subhead::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--h2); }
 #rs-other-work-body .rs-org { margin: 2px 0; }
 /* Each experience and project folds from its heading row. */
 .rs-entry-fold { cursor: pointer; transition: margin-bottom .55s cubic-bezier(.16, 1, .3, 1); }
 .rs-entries > li[data-open="false"] .rs-entry-fold { margin-bottom: 0; }
-.rs-entry-toggle { margin-left: 8px; vertical-align: middle; }
-.rs-entry-fold:hover .rs-fold-chevron { color: var(--rs-fg); }
+/* The triangle hangs beside the title, so wrapped titles line up with the bullets. */
+.rs-entry-fold h3 { position: relative; padding-left: 18px; }
+.rs-entry-toggle { position: absolute; left: 0; top: 0; width: 18px; height: 1.6em; }
+@media (max-width: 560px) {
+  .rs-entry-fold { align-items: flex-start; }
+  .rs-entry-fold > .rs-date { padding-left: 18px; }
+}
+.rs-entry-toggle .rs-fold-mark { color: var(--accent); }
+.rs-entry-fold:hover .rs-fold-mark { color: var(--rs-fg); }
 /* A project's side clip goes with its bullets. */
 .rs-entries > li[data-open="false"] .rs-demo { visibility: hidden; opacity: 0; }
 .rs-demo { transition: opacity .4s ease, visibility .4s; }
 .rs-dash > li.rs-dated { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 @media (max-width: 560px) { .rs-dash > li.rs-dated { flex-direction: column; gap: 2px; } }
-@media (prefers-reduced-motion: reduce) { .rs-fold-body, .rs-fold-chevron, .rs-main :is(h2, .rs-subhead), .rs-entry-fold, .rs-demo { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-fold-body, .rs-fold-mark, .rs-main :is(h2, .rs-subhead), .rs-entry-fold, .rs-demo { transition: none; } }
 /* On paper every section prints open. */
 @media print {
   .rs-fold-body { grid-template-rows: 1fr; opacity: 1; }
   .rs-main :is(h2, .rs-subhead)[data-open="false"] { margin-bottom: 14px; }
-  .rs-fold-chevron { display: none; }
+  .rs-fold-mark { display: none; }
 }
 
 .rs-dash li::before { color: var(--accent); font-weight: 700; }
@@ -237,7 +244,7 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 .rs-top nav a[aria-current] { text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; }
 .rs-foot a:hover { color: var(--accent); }
 @media (max-width: 560px) { .rs-entries > li::before { left: -10px; } }
-@media print { .rs-entries > li::before, .rs-main h2::before { display: none; } }
+@media print { .rs-entries > li::before { display: none; } }
 
 /* Contact links with their logos, in the accent. */
 .rs-links { gap: 10px 12px; }
@@ -517,7 +524,7 @@ a.rs-hl-link:hover { color: var(--accent); }
 /* Hackathon tag next to a project title. */
 .rs-event { display: inline-block; margin-left: 10px; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--rs-muted) 45%, transparent); border-radius: 999px; color: var(--rs-muted); font: 500 10.5px/1.5 var(--font-label); letter-spacing: .02em; vertical-align: 2px; white-space: nowrap; }
 @media (min-width: 561px) {
-  /* Keep the title, its tag and its fold chevron on one line; let a long tech list wrap instead. */
+  /* Keep the title, its tag and its fold triangle on one line; let a long tech list wrap instead. */
   .rs-entries .rs-entry-head:has(.rs-tech) h3 { flex: none; }
   .rs-entries .rs-entry-head .rs-tech { flex: 0 1 auto; min-width: 0; text-align: right; }
 }

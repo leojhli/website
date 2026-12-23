@@ -102,7 +102,10 @@ export default function QuickviewScroll() {
       // slides down the window and each still takes its turn.
       const height = window.innerHeight
       const remaining = Math.max(0, max - window.scrollY)
-      const reach = Math.min(1, Math.max(0, 1 - remaining / (height * 0.6)))
+      // With everything folded the page may barely scroll, so the line only
+      // slides as far as the reader has scrolled.
+      const travelled = Math.min(1, window.scrollY / Math.max(1, Math.min(max, height * 0.6)))
+      const reach = Math.min(travelled, Math.max(0, 1 - remaining / (height * 0.6)))
       const line = height * (0.35 + 0.57 * reach)
       let current = 0
       heads.forEach((h, i) => {
@@ -110,6 +113,7 @@ export default function QuickviewScroll() {
       })
       // At the very bottom the last section is current even if it is short.
       if (max > 0 && window.scrollY >= max - 2) current = heads.length - 1
+      if (window.scrollY <= 2) current = 0
       // A section chosen in the index stays marked while the page glides to
       // it, even where the page cannot scroll its heading all the way up.
       setActive(chosen.current ?? current)
