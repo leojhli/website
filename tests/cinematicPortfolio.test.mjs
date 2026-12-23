@@ -465,9 +465,7 @@ test("experience is one line per role with a logo, and Quickview lists everythin
     // Experience, starts closed, and disappears when Experience closes.
     const toggle = (id) => page.querySelector(`#${id} > button.rs-fold`)
     for (const id of ["rs-now", "rs-experience", "rs-projects", "rs-education", "rs-contact"])
-      assert.equal(toggle(id).getAttribute("aria-expanded"), "false", `${id} starts closed`)
-    await act(async () => toggle("rs-experience").click())
-    await act(async () => toggle("rs-projects").click())
+      assert.equal(toggle(id).getAttribute("aria-expanded"), "true", `${id} starts open`)
     const experience = page.querySelector("#rs-experience-body")
     assert.ok(experience.contains(toggle("rs-other-work")), "Non-Technical sits inside Experience")
     assert.equal(toggle("rs-other-work").getAttribute("aria-expanded"), "false")

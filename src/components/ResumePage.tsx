@@ -192,13 +192,14 @@ export default function ResumePage() {
   useEffect(() => startSmoothScroll(), [])
   // The top edge only blurs once there is text scrolling under it.
   const [scrolled, setScrolled] = useState(false)
-  // Everything starts folded, so the whole page is a short list of headings.
+  // Sections start open, except Non-Technical inside Experience. Each job and
+  // project starts folded to its heading row (see Entry).
   const [folds, setFolds] = useState<Record<string, boolean>>({})
-  const isOpen = (id: string) => folds[id] ?? false
+  const isOpen = (id: string) => folds[id] ?? id !== "rs-other-work"
   const fold = (id: string) => ({
     id,
     open: isOpen(id),
-    onToggle: () => setFolds((all) => ({ ...all, [id]: !all[id] })),
+    onToggle: () => setFolds((all) => ({ ...all, [id]: !(all[id] ?? id !== "rs-other-work") })),
   })
   useEffect(() => {
     const open = (event: Event) => {
