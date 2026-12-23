@@ -518,6 +518,8 @@ test("experience is one line per role with a logo, and Quickview lists everythin
       act(async () => node.dispatchEvent(new r.w.MouseEvent(type, { bubbles: type !== "mouseenter" && type !== "mouseleave", clientX: 300 })))
     await act(async () => { r.w.history.back(); await new Promise((resolve) => setTimeout(resolve, 50)) })
     assert.equal(r.w.location.pathname, "/experience", "Back returns to the page before")
+    assert.equal(page.querySelectorAll(".rs-index").length, 1, "the last page's side index is gone")
+    assert.equal(page.querySelectorAll(".rs-main").length, 1)
     const labs = [...page.querySelectorAll("a.rs-org")].find((a) => a.textContent.includes("UW Reality Labs"))
     assert.equal(labs.getAttribute("href"), "https://uwrealitylabs.com/")
     assert.equal(page.querySelector(".pv-card"), null)

@@ -460,7 +460,7 @@ export default function ResumePage({ page = "quick" }: { page?: Page }) {
         <i />
         <i />
       </div>
-      <QuickviewScroll key={page} page={page} />
+      <QuickviewScroll key={`index-${page}`} page={page} />
       <header className="rs-top rs-quickbar">
         <a className="rs-brand" href="/" aria-label="Leo Li, home">
           <Logo />
