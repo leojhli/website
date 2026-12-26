@@ -131,7 +131,7 @@ const content = {
       role: "Software Engineer",
       organization: "WATcloud (WATonomous)",
       logo: "/logos/watonomous.webp",
-      accent: "#6f8aa6",
+      accent: "#4e9cda",
       url: "https://cloud.watonomous.ca/",
       preview: { kind: "logo", src: "/logos/watonomous-lg.webp", caption: "cloud.watonomous.ca" },
       dates: "Nov 2026 – Present",

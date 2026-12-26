@@ -7,6 +7,7 @@
   --rs-muted: #6b6b68;
   --rs-line: #e4e4e0;
   --rs-chip: #efefeb;
+  --rs-text-l: .5;
   color-scheme: light;
 }
 /* Dark when the system asks for it unless the toggle chose light, or when the
@@ -18,6 +19,7 @@
     --rs-muted: #9a9a96;
     --rs-line: #262626;
     --rs-chip: #1c1c1c;
+  --rs-text-l: .78;
     color-scheme: dark;
   }
 }
@@ -27,6 +29,7 @@
   --rs-muted: #9a9a96;
   --rs-line: #262626;
   --rs-chip: #1c1c1c;
+  --rs-text-l: .78;
   color-scheme: dark;
 }
 
@@ -155,10 +158,15 @@ a.rs-org:hover { box-shadow: inset 0 0 0 1px var(--rs-muted); }
 /* Colour: each organisation, project and section keeps its own accent,
    but they all come from one palette at the same lightness and chroma
    (OKLCH L .67, C .12), so they read as a set on paper and on black.
-   Text stays in the ink; accents mark structure and interaction. */
+   Section labels, key figures and named techniques take the accent too, at
+   one lightness per theme that still reads as text; the rest stays in ink. */
 .rs-page { --accent: #bc8c30; }
 .rs-hl { color: var(--rs-fg); background: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rs-term { font-weight: 600; color: var(--rs-fg); }
+@supports (color: oklch(from red l c h)) {
+  mark.rs-hl, .rs-term { color: oklch(from var(--accent) var(--rs-text-l) .125 h); }
+  .rs-main :is(h2, .rs-subhead) .fx-decrypt { color: oklch(from var(--h2) var(--rs-text-l) .125 h); }
+}
 
 .rs-org { background: var(--rs-chip); box-shadow: inset 0 -1.5px 0 var(--accent); transition: box-shadow .15s ease; }
 a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -174,6 +182,7 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 
 .rs-main h2 { display: flex; align-items: center; gap: 10px; color: var(--rs-fg); }
 .rs-main h2::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--h2, var(--accent)); }
+.rs-main h2 { font-weight: 600; }
 #rs-now { --h2: #45ac7b; }
 #rs-experience { --h2: #9b85d7; }
 #rs-projects { --h2: #00aab8; }
@@ -199,7 +208,7 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 .rs-fold-body[data-settled] > * { overflow: visible; }
 @media print { .rs-fold-body > * { overflow: visible; } }
 .rs-sub { margin-top: 24px; }
-.rs-main .rs-subhead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font: 500 11px/1.2 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--rs-fg); }
+.rs-main .rs-subhead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font: 600 11px/1.2 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--rs-fg); }
 .rs-main .rs-subhead::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--h2); }
 #rs-other-work-body .rs-org { margin: 2px 0; }
 /* Each experience and project folds from its heading row. */
@@ -222,7 +231,7 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 
 .rs-dash li::before { color: var(--accent); font-weight: 700; }
 .rs-entries > li { position: relative; }
-.rs-entries > li::before { content: ""; position: absolute; left: -16px; top: 18px; bottom: 16px; width: 2px; border-radius: 2px; background: linear-gradient(color-mix(in srgb, var(--accent) 70%, transparent), transparent); }
+.rs-entries > li::before { content: ""; position: absolute; left: -16px; top: 18px; bottom: 16px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .rs-entries > li:first-child::before { top: 2px; }
 .rs-entries p::before { color: var(--accent); }
 /* Project titles look the same whether or not they have a hover preview
