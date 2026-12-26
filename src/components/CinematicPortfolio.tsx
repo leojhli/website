@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   Component,
   lazy,
   Suspense,
@@ -17,7 +16,6 @@ import ShortcutKeys from "./ShortcutKeys"
 import VisitorCount from "./VisitorCount"
 import { openAsciiMirror } from "../state/commands"
 import ContactIcon from "./ContactIcon"
-import Rich from "./Rich"
 import { createCloisterAudio, type CloisterAudio } from "../effects/cloisterAudio"
 import type { SceneSound } from "../effects/cloisterFoley"
 import "../cinematic.css"
@@ -52,8 +50,6 @@ const FINALE = chapters.length
 const c = getContent()
 const isFilled = (value: string | undefined) =>
   !!value?.trim() && !value.trim().startsWith("[")
-// Each role and project keeps the colour it has in Quickview.
-const accentOf = (item: { accent?: string }) => ({ "--accent": item.accent ?? "#dededa" }) as CSSProperties
 const experiences = c.experience.filter((item) => isFilled(item.role))
 const projects: Project[] = c.projects.filter((item) => isFilled(item.title))
 const contacts = c.contacts.flatMap(({ id, label, href }) =>
@@ -571,7 +567,7 @@ export default function CinematicPortfolio() {
                 {experiences.length > 0 ? (
                   <ol className="cine-entry-list cine-roles">
                     {experiences.map((item) => (
-                      <li key={item.id} style={accentOf(item)}>
+                      <li key={item.id}>
                         {item.logo ? (
                           <img
                             className="cine-role-logo"
@@ -599,7 +595,7 @@ export default function CinematicPortfolio() {
                             </span>
                           </h3>
                           <p className="cine-entry-meta">{item.dates}</p>
-                          <p><Rich text={item.summary} accent={item.accent} /></p>
+                          <p>{item.summary}</p>
                         </div>
                       </li>
                     ))}
@@ -648,7 +644,7 @@ export default function CinematicPortfolio() {
               <>
                 <ol className="cine-entry-list cine-project-list">
                   {projects.map((item) => (
-                    <li key={item.id} style={accentOf(item)}>
+                    <li key={item.id}>
                       <h3>
                         {item.title}
                         {item.event && <span className="cine-project-event">Built @ {item.event}</span>}
@@ -658,8 +654,7 @@ export default function CinematicPortfolio() {
                           </button>
                         )}
                       </h3>
-                      <p className="cine-project-brief">{item.brief}</p>
-                      {isFilled(item.summary) && <p><Rich text={item.summary} accent={item.accent} /></p>}
+                      {isFilled(item.summary) && <p>{item.summary}</p>}
                       {item.image && (
                         <img src={item.image} alt="" loading="lazy" />
                       )}

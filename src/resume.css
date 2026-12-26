@@ -7,10 +7,7 @@
   --rs-muted: #6b6b68;
   --rs-line: #e4e4e0;
   --rs-chip: #efefeb;
-  /* Pulls an accent toward the ink until it reads as text on the page. */
-  --rs-deepen: 62%;
   --rs-text-l: .5;
-  --rs-soft: #3f3f3c;
   color-scheme: light;
 }
 /* Dark when the system asks for it unless the toggle chose light, or when the
@@ -22,9 +19,7 @@
     --rs-muted: #9a9a96;
     --rs-line: #262626;
     --rs-chip: #1c1c1c;
-  --rs-deepen: 82%;
   --rs-text-l: .78;
-  --rs-soft: #c6c6c1;
     color-scheme: dark;
   }
 }
@@ -34,9 +29,7 @@
   --rs-muted: #9a9a96;
   --rs-line: #262626;
   --rs-chip: #1c1c1c;
-  --rs-deepen: 82%;
   --rs-text-l: .78;
-  --rs-soft: #c6c6c1;
   color-scheme: dark;
 }
 
@@ -109,9 +102,8 @@
   .rs-pdf:is(:hover, :focus-visible) .rs-pdf-line { animation: none; }
 }
 
-.rs-main section { margin-top: 76px; }
-.rs-main .rs-intro + .rs-lead + section { margin-top: 64px; }
-.rs-main h2 { margin-bottom: 32px; font: 700 30px/1.15 var(--font-sans); letter-spacing: -.035em; color: var(--rs-fg); }
+.rs-main section { margin-top: 40px; }
+.rs-main h2 { margin-bottom: 14px; font: 500 11px/1.2 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--rs-muted); }
 .rs-muted { color: var(--rs-muted); }
 
 .rs-org { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; border-radius: 4px; background: var(--rs-chip); text-decoration: none; white-space: nowrap; }
@@ -121,9 +113,22 @@ a.rs-org:hover { box-shadow: inset 0 0 0 1px var(--rs-muted); }
 .rs-dash { list-style: none; }
 .rs-dash li { position: relative; padding-left: 18px; }
 .rs-dash li + li { margin-top: 6px; }
+.rs-dash li::before { content: "–"; position: absolute; left: 0; color: var(--rs-muted); }
 
 .rs-entries { list-style: none; }
+.rs-entries > li { padding: 16px 0; border-top: 1px solid var(--rs-line); }
+.rs-entries > li:first-child { border-top: 0; padding-top: 0; }
+.rs-entry-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 6px; }
+.rs-entry-head h3 { font-size: 15px; font-weight: 600; }
+.rs-entry-head h3 > a { text-decoration: none; }
+.rs-entry-head h3 > a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .rs-date { flex: none; color: var(--rs-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rs-tech { font: 11px/1.4 var(--font-label); }
+.rs-entries p, .rs-fold-inner > p { color: var(--rs-fg); }
+.rs-entries p + p { margin-top: 6px; }
+.rs-entries p { position: relative; padding-left: 18px; }
+.rs-entries p::before { content: "–"; position: absolute; left: 0; color: var(--rs-muted); }
+.rs-fold-inner > p + p { margin-top: 4px; }
 
 
 .rs-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
@@ -138,6 +143,7 @@ a.rs-org:hover { box-shadow: inset 0 0 0 1px var(--rs-muted); }
   .rs-drawing[data-ready="true"] { opacity: .12; }
   .rs-main { padding-top: 40px; }
   .rs-main h1 { font-size: 28px; }
+  .rs-entry-head { flex-direction: column; gap: 2px; }
   .rs-org { white-space: normal; }
 }
 @media print {
@@ -152,8 +158,15 @@ a.rs-org:hover { box-shadow: inset 0 0 0 1px var(--rs-muted); }
 /* Colour: each organisation, project and section keeps its own accent,
    but they all come from one palette at the same lightness and chroma
    (OKLCH L .67, C .12), so they read as a set on paper and on black.
-   Text stays in the ink; accents mark structure and interaction. */
+   Section labels, key figures and named techniques take the accent too, at
+   one lightness per theme that still reads as text; the rest stays in ink. */
 .rs-page { --accent: #bc8c30; }
+.rs-hl { color: var(--rs-fg); background: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rs-term { font-weight: 600; color: var(--rs-fg); }
+@supports (color: oklch(from red l c h)) {
+  mark.rs-hl, .rs-term { color: oklch(from var(--accent) var(--rs-text-l) .125 h); }
+  .rs-main :is(h2, .rs-subhead) .fx-decrypt { color: oklch(from var(--h2) var(--rs-text-l) .125 h); }
+}
 
 .rs-org { background: var(--rs-chip); box-shadow: inset 0 -1.5px 0 var(--accent); transition: box-shadow .15s ease; }
 a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -167,84 +180,18 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 @media (max-width: 520px) { .rs-scramble-name { font-size: 42px; } }
 
 
+.rs-main h2 { display: flex; align-items: center; gap: 10px; color: var(--rs-fg); }
+.rs-main h2::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--h2, var(--accent)); }
+/* A line in the section's colour runs from its label to the column's edge. */
+.rs-main h2 { font-weight: 600; }
+.rs-main :is(h2, .rs-subhead)::after { content: ""; flex: 1; height: 1.5px; margin-left: 6px; border-radius: 2px; background: color-mix(in srgb, var(--h2, var(--accent)) 60%, transparent); }
+.rs-main .rs-subhead::after { height: 1px; opacity: .6; }
 #rs-now { --h2: #45ac7b; }
 #rs-experience { --h2: #9b85d7; }
 #rs-projects { --h2: #00aab8; }
 #rs-education { --h2: #bc8c30; }
 #rs-contact { --h2: #ce7499; }
 #rs-other-work { --h2: #d08a4e; }
-
-/* Sections. Each opens with a large title and a rule in its own colour, the
-   same one its entry in the side index lights up with. Rules only ever mean
-   "new section"; inside one, space and the coloured lines do the grouping. */
-.rs-main h2 { display: flex; align-items: center; gap: 18px; }
-.rs-main h2::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: var(--h2, var(--accent)); }
-.rs-main h2 .rs-fold-chevron { width: 16px; height: 16px; }
-.rs-main .rs-subhead { margin-bottom: 18px; font: 700 18px/1.3 var(--font-sans); letter-spacing: -.02em; color: var(--rs-fg); }
-
-/* Text in an accent: key figures, named techniques, organisations. */
-.rs-hl, .rs-term, .rs-entry-meta .rs-org, .rs-now strong, .rs-mark[data-icon], .rs-try { color: color-mix(in oklab, var(--accent) var(--rs-deepen), var(--rs-fg)); }
-@supports (color: oklch(from red l c h)) {
-  /* The same lightness and strength for every hue, dark enough (or light
-     enough, at night) to read as body text. */
-  .rs-hl, .rs-term, .rs-entry-meta .rs-org, .rs-now strong, .rs-mark[data-icon], .rs-try { color: oklch(from var(--accent) var(--rs-text-l) .125 h); }
-}
-.rs-hl, .rs-term { background: none; font-weight: 700; }
-.rs-hl { font-variant-numeric: tabular-nums; }
-a.rs-hl-link { color: var(--rs-fg); }
-
-/* Entries. A logo or icon hangs in the margin and a line in the entry's
-   colour runs down from it past everything that belongs to it, so title,
-   organisation, bold terms and bullets read as one thing. */
-.rs-page { --mark: 40px; --hang: 58px; }
-.rs-entries > li { position: relative; scroll-margin-top: 48px; }
-.rs-entries > li + li { margin-top: 42px; }
-.rs-entries > li::before { content: ""; position: absolute; left: calc(var(--mark) / 2 - var(--hang) - 1px); top: calc(var(--mark) + 10px); bottom: 4px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 65%, transparent); }
-.rs-entries > li[data-open="false"]::before { opacity: 0; }
-.rs-mark { display: grid; place-items: center; width: var(--mark); height: var(--mark); border-radius: 10px; overflow: hidden; }
-.rs-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.rs-mark[data-icon] { background: color-mix(in srgb, var(--accent) 20%, var(--rs-bg)); --icon-cut: transparent; }
-.rs-mark .contact-icon { width: 21px; height: 21px; }
-.rs-entry-head { position: relative; margin-bottom: 14px; }
-.rs-entry-head > .rs-mark { position: absolute; top: 0; left: calc(-1 * var(--hang)); }
-.rs-entry-head h3 { font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; }
-.rs-title { text-decoration: none; }
-.rs-title:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.rs-entry-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin-top: 1px; }
-.rs-entry-meta .rs-org { padding: 0; border-radius: 0; background: none; box-shadow: none; font-weight: 600; }
-.rs-entry-meta a.rs-org:hover { box-shadow: none; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-.rs-brief { margin-top: 2px !important; font-size: 16px; font-weight: 500; }
-.rs-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px !important; list-style: none; }
-.rs-tags li { padding: 2px 8px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 13%, var(--rs-bg)); color: color-mix(in oklab, var(--accent) 35%, var(--rs-fg)); font: 500 11px/1.6 var(--font-label); }
-.rs-entries .rs-fold-inner > p { position: relative; padding-left: 18px; color: var(--rs-soft); font-weight: 400; }
-.rs-entries .rs-fold-inner > p + p { margin-top: 8px; }
-.rs-dash li::before, .rs-entries .rs-fold-inner > p::before { content: ""; position: absolute; left: 1px; top: .68em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-
-/* Currently: the three roles side by side. Each leads to its full entry
-   under Experience, which carries the same logo and colour. */
-.rs-now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; list-style: none; }
-.rs-now a { display: grid; justify-items: start; align-content: start; text-decoration: none; }
-.rs-now strong { margin-top: 12px; font-weight: 700; line-height: 1.35; }
-.rs-now a > span:last-child { margin-top: 4px; color: var(--rs-soft); font-size: 14px; font-weight: 400; line-height: 1.5; }
-.rs-now a:hover strong { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-
-/* No margin to hang in: the marks move in beside the titles, and the bullets
-   take the full width below them. */
-@media (max-width: 799px) {
-  .rs-entry-head { min-height: var(--mark); padding-left: 54px; }
-  .rs-entry-head > .rs-mark { left: 0; }
-  .rs-entries > li::before { display: none; }
-}
-@media (max-width: 560px) {
-  .rs-main section { margin-top: 68px; }
-  .rs-main h2 { margin-bottom: 26px; font-size: 26px; }
-  .rs-entry-head h3 { font-size: 18px; }
-  .rs-now { grid-template-columns: 1fr; gap: 18px; }
-  .rs-now a { grid-template-columns: var(--mark) 1fr; column-gap: 14px; }
-  .rs-now .rs-mark { grid-row: span 2; }
-  .rs-now strong { margin-top: 0; }
-  .rs-now a > span:last-child { margin-top: 1px; }
-}
 
 /* Every section folds: its heading is a button, and the body eases shut.
    Non-Technical sits inside Experience's body, so it closes along with it. */
@@ -263,7 +210,9 @@ a.rs-hl-link { color: var(--rs-fg); }
 .rs-fold-body > * { padding: 4px; margin: -4px; }
 .rs-fold-body[data-settled] > * { overflow: visible; }
 @media print { .rs-fold-body > * { overflow: visible; } }
-.rs-sub { margin-top: 42px; }
+.rs-sub { margin-top: 24px; }
+.rs-main .rs-subhead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font: 600 11px/1.2 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--rs-fg); }
+.rs-main .rs-subhead::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--h2); }
 #rs-other-work-body .rs-org { margin: 2px 0; }
 /* Each experience and project folds from its heading row. */
 .rs-entry-fold { cursor: pointer; transition: margin-bottom .55s cubic-bezier(.16, 1, .3, 1); }
@@ -279,15 +228,28 @@ a.rs-hl-link { color: var(--rs-fg); }
 /* On paper every section prints open. */
 @media print {
   .rs-fold-body { grid-template-rows: 1fr; opacity: 1; }
-  .rs-main :is(h2, .rs-subhead)[data-open="false"] { margin-bottom: 24px; }
+  .rs-main :is(h2, .rs-subhead)[data-open="false"] { margin-bottom: 14px; }
   .rs-fold-chevron { display: none; }
 }
 
+.rs-dash li::before { color: var(--accent); font-weight: 700; }
+.rs-entries > li { position: relative; }
+.rs-entries > li::before { content: ""; position: absolute; left: -16px; top: 18px; bottom: 16px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 70%, transparent); }
+.rs-entries > li:first-child::before { top: 2px; }
+.rs-entries p::before { color: var(--accent); }
+/* Project titles look the same whether or not they have a hover preview
+   (a preview wraps the link in .pv-wrap): no underline until hovered. */
+.rs-entries .rs-entry-head h3 > a,
+.rs-entries .rs-entry-head h3 > .pv-wrap > a { text-decoration: none; }
+.rs-entries .rs-entry-head h3 > a:not(.rs-org):hover,
+.rs-entries .rs-entry-head h3 > .pv-wrap > a:not(.rs-org):hover { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.rs-tech { color: var(--rs-muted); }
 
 
 .rs-top nav a[aria-current] { text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; }
 .rs-foot a:hover { color: var(--accent); }
-@media print { .rs-entries > li::before, .rs-main h2::after { display: none; } }
+@media (max-width: 560px) { .rs-entries > li::before { left: -10px; } }
+@media print { .rs-entries > li::before, .rs-main h2::before, .rs-main :is(h2, .rs-subhead)::after { display: none; } }
 
 /* Contact links with their logos, in the accent. */
 .rs-links { gap: 10px 12px; }
@@ -403,8 +365,8 @@ a.rs-hl-link:hover { color: var(--accent); }
   100% { scale: .95; }
 }
 @keyframes rs-track {
-  from { translate: -48px 0; }
-  to { translate: 0 0; }
+  from { translate: -48px 0; letter-spacing: .5em; }
+  to { translate: 0 0; letter-spacing: .14em; }
 }
 @keyframes rs-slide {
   /* Keep entering rows inside the available margin on narrow screens. */
@@ -559,12 +521,18 @@ a.rs-hl-link:hover { color: var(--accent); }
 .rs-org .contact-icon { width: 14px; height: 14px; flex: none; }
 
 /* "Try it live on your camera": a plain link beside the project title, in the body font. */
-.rs-try { margin-left: 12px; padding: 0; border: 0; background: none; font: 500 13px/1.4 var(--font-sans); letter-spacing: 0; white-space: nowrap; cursor: pointer; text-underline-offset: 4px; }
+.rs-try { margin-left: 12px; padding: 0; border: 0; background: none; color: var(--accent); font: 500 13px/1.4 var(--font-sans); letter-spacing: 0; white-space: nowrap; cursor: pointer; text-underline-offset: 4px; }
 .rs-try:hover, .rs-try:focus-visible { text-decoration: underline; text-decoration-thickness: 1.5px; }
+.rs-entries .rs-entry-head h3:has(.rs-try) { flex: none; }
 @media print { .rs-try { display: none; } }
 
 /* Hackathon tag next to a project title. */
 .rs-event { display: inline-block; margin-left: 10px; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--rs-muted) 45%, transparent); border-radius: 999px; color: var(--rs-muted); font: 500 10.5px/1.5 var(--font-label); letter-spacing: .02em; vertical-align: 2px; white-space: nowrap; }
+@media (min-width: 561px) {
+  /* Keep the title, its tag and its fold chevron on one line; let a long tech list wrap instead. */
+  .rs-entries .rs-entry-head:has(.rs-tech) h3 { flex: none; }
+  .rs-entries .rs-entry-head .rs-tech { flex: 0 1 auto; min-width: 0; text-align: right; }
+}
 
 /* Buttons and link pills give a little under the press and spring back. */
 .rs-page :is(.rs-links a, .rs-try, .rs-demo-toggle):active { transform: scale(.96); }
