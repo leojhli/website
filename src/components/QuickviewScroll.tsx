@@ -11,11 +11,11 @@ const REVEALS: [selector: string, style?: "soft" | "pop"][] = [
   [".rs-main section > h2", "soft"],
   // Content sits inside each section's fold. Whatever is still waiting when
   // a fold opens is shown by ResumePage, since clipped items can't intersect.
+  [".rs-now > li"],
   [".rs-fold-inner > .rs-dash > li"],
   [".rs-entries > li"],
   [".rs-entries > li .rs-fold-inner > p"],
-  [".rs-fold-inner > .rs-entry-head"],
-  [".rs-fold-inner > p:not(.rs-links)"],
+  [".rs-school"],
   [".rs-links > a", "pop"],
 ]
 

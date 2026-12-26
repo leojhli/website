@@ -16,8 +16,8 @@ import ProjectDemo from "./ProjectDemo"
 import ClickSounds from "./ClickSounds"
 import VisitorCount from "./VisitorCount"
 import Cursor from "./Cursor"
-import { startSmoothScroll } from "../effects/smoothScroll"
-import { OPEN_SECTION } from "../state/sections"
+import { smoothScrollTo, startSmoothScroll } from "../effects/smoothScroll"
+import { OPEN_SECTION, openSection } from "../state/sections"
 import "../resume.css"
 import "../cursor.css"
 
@@ -107,22 +107,49 @@ function useFold(open: boolean) {
   return body
 }
 
+const Tags = ({ items, label }: { items: string[]; label: string }) => (
+  <ul className="rs-tags" aria-label={label}>
+    {items.map((item) => (
+      <li key={item}>{item}</li>
+    ))}
+  </ul>
+)
+
+/** The mark an entry hangs from: a logo, or an icon tinted in its colour. */
+function Mark({ logo, children }: { logo?: string; children?: ReactNode }) {
+  return (
+    <span className="rs-mark" data-icon={logo ? undefined : ""} aria-hidden="true">
+      {logo ? <img src={logo} alt="" width="40" height="40" /> : children}
+    </span>
+  )
+}
+
 /**
- * One experience or project. Its heading row opens and closes the bullets
- * (and any demo) below it; links in the row still just open.
+ * One experience or project. Its mark sits beside the title and a line in the
+ * entry's colour runs from it down past everything that belongs to it. The
+ * heading opens and closes the bullets (and any demo) below it; links in it
+ * still just open. A jump to the entry opens it first.
  */
-function Entry({ id, accent, title, meta, children }: { id: string; accent?: string; title: ReactNode; meta: ReactNode; children: ReactNode }) {
+function Entry({ id, accent, node, title, children, details }: { id: string; accent?: string; node: ReactNode; title: ReactNode; children: ReactNode; details: ReactNode }) {
   const [open, setOpen] = useState(true)
   const body = useFold(open)
   const toggle = () => setOpen((o) => !o)
+  useEffect(() => {
+    const show = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === id) setOpen(true)
+    }
+    window.addEventListener(OPEN_SECTION, show)
+    return () => window.removeEventListener(OPEN_SECTION, show)
+  }, [id])
   return (
-    <li style={tint(accent)} data-open={open}>
+    <li id={id} style={tint(accent)} data-open={open}>
       <div
         className="rs-entry-head rs-entry-fold"
         onClick={(event) => {
           if (!(event.target as HTMLElement).closest("a, button")) toggle()
         }}
       >
+        {node}
         <h3>
           {title}
           <button
@@ -136,13 +163,21 @@ function Entry({ id, accent, title, meta, children }: { id: string; accent?: str
             <Chevron />
           </button>
         </h3>
-        {meta}
+        {children}
       </div>
       <div ref={body} id={`${id}-body`} className="rs-fold-body" data-open={open} inert={!open}>
-        <div className="rs-fold-inner">{children}</div>
+        <div className="rs-fold-inner">{details}</div>
       </div>
     </li>
   )
+}
+
+/** From "Currently" down to the full entry it is about. */
+function jumpToEntry(id: string) {
+  openSection("rs-experience")
+  openSection(id)
+  const entry = document.getElementById(id)
+  if (entry) smoothScrollTo(entry)
 }
 
 /**
@@ -268,13 +303,20 @@ export default function ResumePage() {
 
         <section aria-labelledby="rs-now">
           <Fold {...fold("rs-now")} label="Currently">
-            <ul className="rs-dash">
+            <ul className="rs-now">
               {current.map((item) => (
                 <li key={item.id} style={tint(item.accent)}>
-                  {item.role.toLowerCase()} @ <Org item={item} />
-                  <span className="rs-muted">
-                    , <Rich text={item.summary.charAt(0).toLowerCase() + item.summary.slice(1)} accent={item.accent} />
-                  </span>
+                  <a
+                    href={`#rs-exp-${item.id}`}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      jumpToEntry(`rs-exp-${item.id}`)
+                    }}
+                  >
+                    <Mark logo={item.logo} />
+                    <strong>{item.organization}</strong>
+                    <span>{item.brief}</span>
+                  </a>
                 </li>
               ))}
             </ul>
@@ -289,20 +331,20 @@ export default function ResumePage() {
                   key={item.id}
                   id={`rs-exp-${item.id}`}
                   accent={item.accent}
-                  title={
-                    <>
-                      {item.role} @ <Org item={item} />
-                    </>
-                  }
-                  meta={<span className="rs-date">{item.dates}</span>}
-                >
-                  {(item.points.length ? item.points : [item.summary])
+                  node={<Mark logo={item.logo} />}
+                  title={item.role}
+                  details={(item.points.length ? item.points : [item.summary])
                     .filter(filled)
                     .map((point) => (
                       <p key={point}>
                         <Rich text={point} accent={item.accent} />
                       </p>
                     ))}
+                >
+                  <div className="rs-entry-meta">
+                    <Org item={{ ...item, logo: undefined }} />
+                    <span className="rs-date">{item.dates}</span>
+                  </div>
                 </Entry>
               ))}
             </ol>
@@ -331,11 +373,15 @@ export default function ResumePage() {
                   key={item.id}
                   id={`rs-project-${item.id}`}
                   accent={item.accent}
+                  node={
+                    <Mark>
+                      <ContactIcon id="github" />
+                    </Mark>
+                  }
                   title={
                     <>
                       {item.repoUrl ? (
-                        <PreviewLink className="rs-org" style={tint(item.accent)} href={item.repoUrl} preview={item.preview}>
-                          <ContactIcon id="github" />
+                        <PreviewLink className="rs-title" href={item.repoUrl} preview={item.preview}>
                           {item.title}
                         </PreviewLink>
                       ) : (
@@ -349,14 +395,19 @@ export default function ResumePage() {
                       )}
                     </>
                   }
-                  meta={<span className="rs-date rs-tech">{item.technologies.join(" · ")}</span>}
+                  details={
+                    <>
+                      {(item.points?.length ? item.points : [item.summary]).map((point) => (
+                        <p key={point}>
+                          <Rich text={point} accent={item.accent} />
+                        </p>
+                      ))}
+                      {item.preview && <ProjectDemo id={item.id} preview={item.preview} label={item.mediaLabel} />}
+                    </>
+                  }
                 >
-                  {(item.points?.length ? item.points : [item.summary]).map((point) => (
-                    <p key={point}>
-                      <Rich text={point} accent={item.accent} />
-                    </p>
-                  ))}
-                  {item.preview && <ProjectDemo id={item.id} preview={item.preview} label={item.mediaLabel} />}
+                  <p className="rs-brief">{item.brief}</p>
+                  <Tags items={item.technologies} label="Built with" />
                 </Entry>
               ))}
             </ol>
@@ -365,23 +416,23 @@ export default function ResumePage() {
 
         <section aria-labelledby="rs-education">
           <Fold {...fold("rs-education")} label="Education">
-            <div className="rs-entry-head">
-              <h3>
-                <Org
-                  item={{
-                    organization: c.education.school,
-                    logo: c.education.logo,
-                    url: "https://uwaterloo.ca/",
-                    accent: UW_GOLD,
-                  }}
-                />
-              </h3>
-              <span className="rs-date">{c.education.dates}</span>
+            <div className="rs-school" style={tint(UW_GOLD)}>
+              <div className="rs-entry-head">
+                <Mark logo={c.education.logo} />
+                <h3>{c.education.degree}</h3>
+                <div className="rs-entry-meta">
+                  <Org
+                    item={{
+                      organization: c.education.school,
+                      url: "https://uwaterloo.ca/",
+                      accent: UW_GOLD,
+                    }}
+                  />
+                  <span className="rs-date">{c.education.dates}</span>
+                </div>
+                <Tags items={c.education.coursework} label="Coursework" />
+              </div>
             </div>
-            <p>{c.education.degree}</p>
-            <p className="rs-muted">
-              Coursework: {c.education.coursework.join(", ")}
-            </p>
           </Fold>
         </section>
 

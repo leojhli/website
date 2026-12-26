@@ -448,3 +448,12 @@
 
 /* Hackathon tag next to a project title. */
 .cine-project-list .cine-project-event { display: inline-block; margin-left: 12px; padding: 1px 8px; border: 1px solid #555; border-radius: 999px; color: #999; font: 400 10px/1.6 var(--font-label); letter-spacing: .04em; vertical-align: middle; white-space: nowrap; }
+
+/* Quickview's hierarchy, in the film: heavier titles, one plain line on what
+   each project is, and names and key figures in the entry's own colour. */
+.cine-reading .cine-entry-list h3 { font-weight: 650; }
+.cine-reading .cine-project-list h3 { font-size: 24px; }
+.cine-reading .cine-project-brief { margin-bottom: 12px; color: #f5f5f2; font-size: 17px; font-weight: 500; line-height: 1.45; }
+.cine-roles .cine-role-at a { color: color-mix(in oklab, var(--accent) 78%, #fff); text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.cine-reading :is(.rs-hl, .rs-term) { background: none; color: color-mix(in oklab, var(--accent) 78%, #fff); font-weight: 650; }
+.cine-portfolio[data-vision="true"] .cine-reading :is(.rs-hl, .rs-term, .cine-project-brief) { color: #8a96aa; }
