@@ -182,10 +182,7 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 
 .rs-main h2 { display: flex; align-items: center; gap: 10px; color: var(--rs-fg); }
 .rs-main h2::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--h2, var(--accent)); }
-/* A line in the section's colour runs from its label to the column's edge. */
 .rs-main h2 { font-weight: 600; }
-.rs-main :is(h2, .rs-subhead)::after { content: ""; flex: 1; height: 1.5px; margin-left: 6px; border-radius: 2px; background: color-mix(in srgb, var(--h2, var(--accent)) 60%, transparent); }
-.rs-main .rs-subhead::after { height: 1px; opacity: .6; }
 #rs-now { --h2: #45ac7b; }
 #rs-experience { --h2: #9b85d7; }
 #rs-projects { --h2: #00aab8; }
@@ -249,7 +246,7 @@ a.rs-org:hover { box-shadow: inset 0 -1.5px 0 var(--accent), inset 0 0 0 1px col
 .rs-top nav a[aria-current] { text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; }
 .rs-foot a:hover { color: var(--accent); }
 @media (max-width: 560px) { .rs-entries > li::before { left: -10px; } }
-@media print { .rs-entries > li::before, .rs-main h2::before, .rs-main :is(h2, .rs-subhead)::after { display: none; } }
+@media print { .rs-entries > li::before, .rs-main h2::before { display: none; } }
 
 /* Contact links with their logos, in the accent. */
 .rs-links { gap: 10px 12px; }
