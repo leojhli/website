@@ -8,10 +8,11 @@ import { loadCloth, CLOTH_BYTES } from "./cloisterCloth"
 import { buildCloisterStones } from "./cloisterStones"
 import { createCloisterInk } from "./cloisterInk"
 import { createCloisterDaylight, type DaylightDetail } from "./cloisterDaylight"
-import { createScreening, playbackClock, readingLengths, screenMarks, worldAt } from "./cloisterFilm"
+import { createScreening, playbackClock, readingLengths, screenMarks, pullBack, worldAt } from "./cloisterFilm"
 import { chapters, contacts, diveProgress, end, type Contact } from "./cloisterCourse"
 import { createCloisterChalk } from "./cloisterChalk"
 import { AERIAL_TARGET, aerialDistance } from "./cloisterSpace"
+import { lapOfThePlanet } from "./cloisterLaps"
 import { CloisterTimeline, easedStep } from "./cloisterTimeline"
 
 /** One renderer throughout the film. Reading poses are still images on the GPU:
@@ -56,7 +57,7 @@ export default function CloisterView(props: CloisterSceneProps) {
         controls.enabled = controls.enablePan = controls.enableDamping = false
         controls.rotateSpeed = 0.72
         controls.zoomSpeed = 0.8
-        controls.minDistance = 12
+        controls.minDistance = 25
         controls.minPolarAngle = 0.1
         controls.maxPolarAngle = Math.PI * 0.485
         const actor = new THREE.Group()
@@ -82,6 +83,8 @@ export default function CloisterView(props: CloisterSceneProps) {
           height = 1,
           orbit = false
         const bufferSize = new THREE.Vector2()
+        // Seconds spent on the planet, for the runner's laps and the rings.
+        let drift = 0, laps = 0
         let stateKey = "",
           orbitRevision = -1,
           wasHidden = document.hidden
@@ -149,6 +152,7 @@ export default function CloisterView(props: CloisterSceneProps) {
           const done = seek ? null : timeline.advance(easedStep(dt, timeline.time, duration, sincePlay))
           const clock = seek ? chapters[seek[0]] + seek[1] : playbackClock(screenMarks[segment] + timeline.time)
           const { pose: p, rise } = sampleShot(clock, width, height, runner.actionDurations, false)
+          if (daylight && !orbit) pullBack(p, clock, width / height)
           if (phase !== "reading" || motion.matches) pointer.set(0,0)
           gaze.lerp(pointer, 1 - Math.exp(-13 * Math.min(dt || 1 / 60, .04)))
           if (gaze.distanceToSquared(pointer) < 1e-6) gaze.copy(pointer)
@@ -195,6 +199,21 @@ export default function CloisterView(props: CloisterSceneProps) {
             camera.rotateZ(p.roll)
             camera.updateProjectionMatrix()
           }
+          // The film is over, but he keeps running: round and round 李.
+          const alive = orbit && !!daylight && !motion.matches
+          if (alive) {
+            tune(now, dt)
+            const lap = lapOfThePlanet(laps, p.position)
+            actor.position.copy(lap.position)
+            actor.rotation.y = lap.yaw
+            const stride = runner.actionDurations.run || 2 / 3
+            runner.sample("run", laps % stride, undefined, { bank: 0, lean: 0, clock: 5.2 + (laps % stride) })
+            // A little larger than life, so he can be followed from orbit.
+            const grown = THREE.MathUtils.smoothstep(laps, 0, 1.2) * (1 - vision)
+            actor.scale.set(1 + .6 * grown, 1 + 1.4 * grown, 1 + .6 * grown)
+            laps += Math.min(dt, .1)
+          } else actor.scale.setScalar(1)
+          if (alive || phase === "playing") drift += Math.min(dt, .1)
           // Keep the ink at its full brightness when viewing the entire drawing.
           const pullback = orbit ? 1 : p.aerialProgress
           fog.near = 9 + 170 * pullback
@@ -240,6 +259,7 @@ export default function CloisterView(props: CloisterSceneProps) {
             daylight.render(camera, {
               ...world,
               vision,
+              drift,
               clock,
               motionBlur: phase === "playing" && done === null ? p.motionBlur : 0,
               deltaSeconds: dt,
@@ -250,7 +270,7 @@ export default function CloisterView(props: CloisterSceneProps) {
           resetBlur = false
           if (done !== null) {
             latest.current.onComplete(done)
-          } else if (phase === "playing") invalidate()
+          } else if (phase === "playing" || alive) invalidate()
           // Keep drawing while the sense fades or its pulse is still moving.
           else if (!gaze.equals(pointer) || (vision > 0 && vision < 1) || (wantVision && pulse < 1.2)) invalidate()
         }
@@ -304,6 +324,7 @@ export default function CloisterView(props: CloisterSceneProps) {
           const nextOrbit = phase === "aerial"
           if (nextOrbit && (!orbit || orbitRevision !== revision)) {
             setAerial()
+            laps = 0
             orbitRevision = revision
           }
           orbit = controls.enabled = nextOrbit
@@ -410,7 +431,7 @@ export default function CloisterView(props: CloisterSceneProps) {
               await renderer.compileAsync(candidate.scene, camera)
               if (disposed || abort.signal.aborted) return candidate.dispose()
               const paintOnce = () => {
-                candidate.render(camera, { reveal: Infinity, night: 0, glyph: 0, vision: 0, clock: 0,
+                candidate.render(camera, { reveal: Infinity, curl: 1, space: 0, drift: 0, night: 0, glyph: 0, vision: 0, clock: 0,
                   motionBlur: 0, deltaSeconds: 0, reset: true }, null)
                 // Reading a pixel back waits for the GPU to finish.
                 gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
@@ -428,6 +449,8 @@ export default function CloisterView(props: CloisterSceneProps) {
               const cost = (performance.now() - started) / 3
               if (!broken && (forced || cost < (detail === "full" ? 26 : 45))) {
                 daylight = candidate
+                // A globe can be turned all the way round; the flat drawing cannot.
+                controls.maxPolarAngle = Math.PI - 0.1
                 canvas.dataset.world = detail
                 // Start near the resolution that will hold a steady frame rate.
                 if (!forced && cost > 13) {

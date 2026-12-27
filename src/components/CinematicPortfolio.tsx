@@ -714,7 +714,7 @@ export default function CinematicPortfolio() {
       {story.phase === "aerial" && (
         <div className="cine-aerial-caption">
           <h2>Santes Creus</h2>
-          <p>Drag to orbit. Scroll or pinch to zoom.</p>
+          <p>Drag to spin. Scroll or pinch to zoom.</p>
           <button
             type="button"
             className="cine-text-button"

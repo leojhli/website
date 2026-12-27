@@ -1,11 +1,13 @@
 import { MathUtils, Vector3 } from "three"
 
-// The film ends high over the garden, square to the 李 set in its floor.
-export const AERIAL_TARGET = new Vector3(.7, 0, 5.4)
-export const AERIAL_DIRECTION = new Vector3(0, .97, .243).normalize()
+// The film ends in space. The courtyard has closed into a little planet with
+// 李 at its pole; the lens looks down on it from just off that pole.
+export const PLANET_RADIUS = 14
+export const AERIAL_TARGET = new Vector3(.7, -PLANET_RADIUS, 7.9)
+export const AERIAL_DIRECTION = new Vector3(0, .9, .436).normalize()
 export const AERIAL_FOV = 38
-/** Far enough to hold the courtyard, or the whole character on a phone. */
-export const aerialDistance = (aspect: number) => Math.max(34, 20.5 / aspect)
+/** Far enough to hold the planet and its towers, also on a tall phone. */
+export const aerialDistance = (aspect: number) => Math.max(66, 56 / aspect)
 
 // All measurements are in the drawing's world coordinates (metres, Y up).
 // These same stone edges determine both the rendered scenery and the foot path.

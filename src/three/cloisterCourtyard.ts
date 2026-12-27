@@ -13,12 +13,17 @@ export type CourtyardMaterials = {
   paving: THREE.Material
   leaf: THREE.Material
   shade: THREE.Material
+  tile: THREE.Material
+  /** Teaches an unlit material to follow the folding ground. */
+  fold?: (material: THREE.Material) => void
 }
 
 export type Courtyard = {
   root: THREE.Group
   /** Light each stroke of 李, 0 to 1, in the order it is written. */
   setGlyph: (amount: number) => void
+  /** Lamps in the windows of the town, 0 to 1. */
+  setWindows: (amount: number) => void
   dispose: () => void
 }
 
@@ -156,6 +161,40 @@ export function arcadeBay(width: number, variant: number) {
   return merged
 }
 
+/** Cut every edge that runs further than `limit` along the ground, so long
+ * walls and paving can follow a curve. Both sides of an edge cut it alike. */
+export function supple(geometry: THREE.BufferGeometry, limit: number) {
+  const { position, normal } = geometry.attributes
+  const out: number[] = [], normals: number[] = []
+  type Corner = number[]
+  const corner = (i: number): Corner => [position.getX(i), position.getY(i), position.getZ(i),
+    normal.getX(i), normal.getY(i), normal.getZ(i)]
+  const work: Corner[][] = []
+  for (let i = 0; i < position.count; i += 3) {
+    work.push([corner(i), corner(i + 1), corner(i + 2)])
+    while (work.length) {
+      const [a, b, c] = work.pop()!
+      const run = (p: Corner, q: Corner) => Math.hypot(p[0] - q[0], p[2] - q[2])
+      const ab = run(a, b), bc = run(b, c), ca = run(c, a), longest = Math.max(ab, bc, ca)
+      if (longest <= limit) {
+        for (const p of [a, b, c]) {
+          out.push(p[0], p[1], p[2])
+          normals.push(p[3], p[4], p[5])
+        }
+        continue
+      }
+      const middle = (p: Corner, q: Corner) => p.map((value, k) => (value + q[k]) / 2)
+      if (longest === ab) { const m = middle(a, b); work.push([a, m, c], [m, b, c]) }
+      else if (longest === bc) { const m = middle(b, c); work.push([a, b, m], [a, m, c]) }
+      else { const m = middle(c, a); work.push([a, b, m], [m, b, c]) }
+    }
+  }
+  geometry.dispose()
+  return new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.Float32BufferAttribute(out, 3))
+    .setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3))
+}
+
 /** Park-Miller: the same garden on every visit. */
 function seeded(seed: number) {
   return () => {
@@ -185,15 +224,25 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
   const instanced: THREE.InstancedMesh[] = []
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D = root) => {
     const mesh = new THREE.Mesh(own(geometry), material)
+    mesh.frustumCulled = false
     parent.add(mesh)
     return mesh
   }
   const instances = (geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[], parent: THREE.Object3D) => {
     const mesh = new THREE.InstancedMesh(geometry, material, matrices.length)
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
-    mesh.computeBoundingSphere()
+    mesh.frustumCulled = false // The folding ground can carry it anywhere.
     instanced.push(mesh)
     parent.add(mesh)
+  }
+
+  // Every window in one mesh; its colour says how brightly each lamp burns.
+  const panes: THREE.BufferGeometry[] = [], glow: number[] = []
+  const flicker = seeded(31)
+  function glaze(g: THREE.BufferGeometry) {
+    const lit = flicker() < 0.72 ? 0.35 + 0.65 * flicker() : 0.02
+    for (let i = 0; i < 6; i++) glow.push(lit, lit, lit)
+    panes.push(g)
   }
 
   const bays = new Map<string, THREE.BufferGeometry>()
@@ -201,16 +250,22 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
     const wall = new THREE.Group()
     for (let variant = 0; variant < Math.min(2, count); variant++) {
       const key = `${width}/${variant}`
-      if (!bays.has(key)) bays.set(key, own(arcadeBay(width, variant)))
+      if (!bays.has(key)) bays.set(key, own(supple(arcadeBay(width, variant), 1.4)))
       const places: THREE.Matrix4[] = []
       for (let i = variant; i < count; i += 2)
         places.push(new THREE.Matrix4().makeTranslation((i + 0.5) * width, 0, 0))
       instances(bays.get(key)!, materials.stone, places, wall)
     }
     if (roofed) {
-      const roof = add(box(count * width + 1, 0.16, 5, (count * width) / 2, 0, -2.2), materials.stone, wall)
+      const roof = add(supple(box(count * width + 1, 0.16, 5, (count * width) / 2, 0, -2.2), 1.4), materials.tile, wall)
       roof.rotation.x = 0.12
       roof.position.y = 7.42
+      // Skylights, lit once the town is.
+      for (let i = 0; i < count * 2; i++) for (const back of [-1.5, -3.3]) {
+        const g = new THREE.PlaneGeometry(0.55, 0.85).rotateX(-Math.PI / 2 + 0.12)
+          .translate((i + 0.5) * (width / 2), 7.42 + 0.13 - back * 0.1205, back)
+        glaze(plain(g.rotateY(turn).translate(x, 0, z)))
+      }
     }
     wall.position.set(x, 0, z)
     wall.rotation.y = turn
@@ -231,12 +286,13 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
     const [ax, az] = corner(i), [bx, bz] = corner(i + 1)
     arcade(1, house.radius, bx, bz, Math.atan2(bz - az, ax - bx), false)
   }
-  add(plain(new THREE.ConeGeometry(5.3, 2.6, 6).rotateY(Math.PI / 3).translate(house.x, 8.4, house.z)), materials.stone)
+  add(supple(plain(new THREE.ConeGeometry(5.3, 2.6, 6).rotateY(Math.PI / 3).translate(house.x, 8.4, house.z)), 1.4), materials.tile)
 
-  add(plain(new THREE.PlaneGeometry(70, 70).rotateX(-Math.PI / 2)), materials.paving)
+  add(supple(plain(new THREE.CircleGeometry(46, 48).rotateX(-Math.PI / 2)
+    .translate(glyphPlace.x, 0, glyphPlace.z)), 1.4), materials.paving)
   for (const s of Object.values(stones)) {
-    add(box(s.width - 0.1, s.height, s.depth - 0.1, s.x, s.height / 2 - 0.06, s.z), materials.stone)
-    add(box(s.width, 0.12, s.depth, s.x, s.height - 0.06, s.z), materials.stone)
+    add(supple(box(s.width - 0.1, s.height, s.depth - 0.1, s.x, s.height / 2 - 0.06, s.z), 1.4), materials.stone)
+    add(supple(box(s.width, 0.12, s.depth, s.x, s.height - 0.06, s.z), 1.4), materials.stone)
   }
 
   // Foliage: a dark core under a shell of small folded leaves.
@@ -265,7 +321,7 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
     })
   }
   for (const [x, z, width, depth] of hedges) {
-    add(box(width * 0.96, 0.68, depth * 0.94, x, 0.34, z), materials.shade)
+    add(supple(box(width * 0.96, 0.68, depth * 0.94, x, 0.34, z), 1.4), materials.shade)
     shell((1.5 * (width + depth) + width * depth) * 380, (out) => {
       out.set((random() - 0.5) * width, 0.75 * random(), (random() - 0.5) * depth)
       if (random() < 0.4) out.y = 0.7 + 0.07 * random()
@@ -285,6 +341,7 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
   const kerbs: THREE.BufferGeometry[] = []
   for (const part of monogramParts) {
     const material = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, toneMapped: false })
+    materials.fold?.(material)
     strokes.set(part.id, material)
     // The mark is straight-edged: an outline, then any holes.
     const [outline, ...holes] = part.d.split("Z").filter((loop) => loop.trim()).map((loop) => {
@@ -293,7 +350,7 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
     })
     const channel = new THREE.Shape(outline)
     channel.holes = holes.map((hole) => new THREE.Path(hole))
-    add(new THREE.ShapeGeometry(channel).rotateX(Math.PI / 2).translate(0, 0.05, 0), material)
+    add(supple(plain(new THREE.ShapeGeometry(channel).rotateX(Math.PI / 2).translate(0, 0.05, 0)), 0.7), material)
     for (const loop of [outline, ...holes])
       loop.forEach((a, i) => {
         const b = loop[(i + 1) % loop.length]
@@ -304,8 +361,74 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
           .translate((a.x + b.x) / 2, -0.02, (a.y + b.y) / 2))
       })
   }
-  add(mergeGeometries(kerbs), materials.stone)
+  add(supple(mergeGeometries(kerbs), 0.7), materials.stone)
   kerbs.forEach((kerb) => kerb.dispose())
+
+  // The town outside the walls: only its roofs show from the garden, until
+  // the ground folds and it hangs overhead, then covers the planet.
+  const walls: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = []
+  function pane(x: number, y: number, z: number, turn: number, w: number, h: number) {
+    glaze(plain(new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z)))
+  }
+  function gable(w: number, h: number, d: number) {
+    const shape = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)])
+    return plain(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2))
+  }
+  function home(x: number, z: number, w: number, h: number, d: number, turn: number) {
+    const stand = (g: THREE.BufferGeometry) => g.rotateY(turn).translate(x, 0, z)
+    walls.push(stand(box(w, h + 0.6, d, 0, h / 2 - 0.3, 0)))
+    roofs.push(stand(gable(w + 0.5, w * 0.52, d + 0.4).translate(0, h, 0)))
+    walls.push(stand(box(0.42, 1.5, 0.42, w * 0.24, h + w * 0.34, d * 0.22)))
+    for (let floor = 0; floor + 1 < h / 1.6; floor++)
+      for (const side of [0, 1, 2, 3]) {
+        const across = side % 2 ? d : w, out = (side % 2 ? w : d) / 2 + 0.02
+        const count = Math.max(1, Math.floor(across / 1.25))
+        for (let i = 0; i < count; i++) {
+          const u = ((i + 0.5) / count - 0.5) * across, a = turn + (side * Math.PI) / 2
+          pane(x + u * Math.cos(a) + out * Math.sin(a), 1.25 + floor * 1.6, z - u * Math.sin(a) + out * Math.cos(a), a, 0.42, 0.72)
+        }
+      }
+  }
+  function belfry(x: number, z: number, w: number, h: number) {
+    walls.push(box(w, h, w, x, h / 2, z), box(w + 0.5, 0.3, w + 0.5, x, h * 0.62, z), box(w + 0.6, 0.35, w + 0.6, x, h, z))
+    roofs.push(plain(new THREE.ConeGeometry(w * 0.82, w * 1.5, 4).rotateY(Math.PI / 4).translate(x, h + w * 0.75 + 0.15, z)))
+    for (let side = 0; side < 4; side++) for (const [y, tall] of [[h * 0.8, 1.9], [h * 0.4, 1]]) for (const u of [-0.22, 0.22]) {
+      const a = (side * Math.PI) / 2
+      pane(x + u * w * Math.cos(a) + (w / 2 + 0.02) * Math.sin(a), y, z - u * w * Math.sin(a) + (w / 2 + 0.02) * Math.cos(a), a, 0.6, tall)
+    }
+  }
+  belfry(-9.5, -25, 3.4, 13.5)
+  belfry(30, 3, 2.8, 11.5)
+  belfry(-4, 31, 2.6, 10.5)
+  const cypress = own(supple(plain(new THREE.ConeGeometry(0.62, 3.8, 7, 3).translate(0, 2, 0)), 1.4))
+  const grove: THREE.Matrix4[] = []
+  for (let gx = -8; gx <= 8; gx++) for (let gz = -8; gz <= 8; gz++) {
+    const x = glyphPlace.x + gx * 5 + (random() - 0.5) * 1.5, z = glyphPlace.z + gz * 5 + (random() - 0.5) * 1.5
+    const out = Math.hypot(x - glyphPlace.x, z - glyphPlace.z)
+    const w = 2.5 + 1.1 * random(), h = 2.4 + 2.9 * random(), d = 2.8 + 1.4 * random()
+    const turn = (random() < 0.5 ? 0 : Math.PI / 2) + (random() - 0.5) * 0.24, kind = random()
+    const inside = x > -26 && x < 27.6 && z > -22 && z < 26.8
+    const crowded = Math.hypot(x + 9.5, z + 25) < 4.2 || Math.hypot(x - 30, z - 3) < 4 || Math.hypot(x + 4, z - 31) < 4
+    if (crowded || out > 41) continue
+    if (inside) {
+      // Between the cloister and the town, only cypresses.
+      if (kind < 0.7 && (x < -20.5 || x > 22 || z < -16.6 || z > 21.2))
+        grove.push(new THREE.Matrix4().makeScale(1, 0.7 + 0.5 * random(), 1).setPosition(x, 0, z))
+      continue
+    }
+    if (kind < 0.8) home(x, z, w, h, d, turn)
+    if (kind > 0.55) grove.push(new THREE.Matrix4().makeScale(1, 0.7 + 0.5 * random(), 1).setPosition(x + 2.4, 0, z + 2.3))
+  }
+  for (const [parts, material] of [[walls, materials.stone], [roofs, materials.tile]] as const) {
+    add(supple(mergeGeometries(parts), 1.4), material)
+    parts.forEach((part) => part.dispose())
+  }
+  instances(cypress, materials.shade, grove, root)
+  const lamps = new THREE.MeshBasicMaterial({ color: 0x000000, vertexColors: true, toneMapped: false })
+  materials.fold?.(lamps)
+  add(mergeGeometries(panes).setAttribute("color", new THREE.Float32BufferAttribute(glow, 3)), lamps)
+  panes.forEach((part) => part.dispose())
+  const candle = new THREE.Color("#ff9a3c"), shut = new THREE.Color("#1a1512")
 
   const flame = new THREE.Color("#ffab4a")
   return {
@@ -316,7 +439,11 @@ export function buildCourtyard(materials: CourtyardMaterials, detail = 1): Court
         strokes.get(id)?.color.copy(flame).multiplyScalar(3.4 * lit)
       })
     },
+    setWindows(amount) {
+      lamps.color.copy(shut).lerp(candle, amount).multiplyScalar(0.4 + 2.4 * amount)
+    },
     dispose() {
+      lamps.dispose()
       root.removeFromParent()
       instanced.forEach((mesh) => mesh.dispose())
       owned.forEach((geometry) => geometry.dispose())

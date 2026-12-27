@@ -473,3 +473,8 @@
 @media (max-width: 800px) and (orientation: portrait) {
   .cine-portfolio:has(canvas:is([data-world="full"], [data-world="light"])) .cine-aerial-caption { bottom: 82px; }
 }
+/* Keep the closing caption readable when the rings drift behind it. */
+.cine-portfolio:has(canvas:is([data-world="full"], [data-world="light"])) .cine-aerial-caption::before {
+  content: ""; position: absolute; z-index: -1; inset: -70px -120px -60px -7.2vw; pointer-events: none;
+  background: radial-gradient(ellipse at 22% 55%, #000c, #0008 45%, transparent 72%);
+}

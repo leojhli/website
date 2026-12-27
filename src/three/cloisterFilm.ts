@@ -32,14 +32,18 @@ export function playbackClock(seconds: number) {
 const { smoothstep, lerp, clamp, degToRad } = MathUtils
 
 /** What the world is made of at a moment of the film: the landing knocks the
- * drawing into stone, and the last climb carries it from dusk into night. */
+ * drawing into stone, the run rolls the ground up over his head, and the last
+ * climb opens it out, folds it the other way and leaves a planet at night.
+ * `curl` is 1 with the world closed above him and -1 once it is a globe. */
 export function worldAt(t: number) {
   const since = t - drop.landing
   const climb = clamp((t - crane) / (end - crane), 0, 1)
   return {
+    curl: smoothstep(t, 4.5, 9.9) * (1 - smoothstep(t, 12.72, crane + .25)) - smoothstep(climb, .06, .72),
+    space: smoothstep(climb, .16, .6),
     reveal: since <= 0 ? 0 : since > 2.4 ? Infinity : 3.5 * since + 9 * since ** 2.5,
     night: smoothstep(climb, .06, .62),
-    glyph: smoothstep(climb, .5, .97),
+    glyph: smoothstep(climb, .55, .98),
   }
 }
 type Shot = {
@@ -232,6 +236,26 @@ export function createFilm() {
     return pose
   }
 }
+
+/**
+ * With the stone world on, the lens falls back across the garden while he runs
+ * the wall, wide enough to see the town hanging over his head. Returns how far
+ * the shot has pulled back, 0 to 1.
+ */
+export function pullBack(pose: FilmPose, t: number, aspect: number) {
+  const amount = smoothstep(t, 8.75, 9.5) * (1 - smoothstep(t, 10.75, 11.6))
+  if (!amount) return 0
+  const { camera, target, position } = pose
+  const eased = amount * amount * (3 - 2 * amount)
+  const tall = 1 - smoothstep(aspect, .56, 1.6)
+  camera.lerp(overhead.set(position.x * (.75 + .25 * tall) - .8, .8, 6.5 + .6 * tall), eased)
+  target.lerp(overhead.set(position.x * (.8 + .2 * tall) - .4, position.y + 4 - tall, position.z), eased)
+  pose.fov = lerp(pose.fov, 86, eased)
+  pose.roll *= 1 - eased
+  pose.framing *= 1 - eased
+  return eased
+}
+const overhead = new Vector3()
 
 /** Compose the stops on the same film clock as the uninterrupted cut. */
 export function createScreening() {
