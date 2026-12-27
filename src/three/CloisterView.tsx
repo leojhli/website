@@ -7,10 +7,12 @@ import { loadCloisterRunner, RUNNER_BYTES } from "./cloisterRunner"
 import { loadCloth, CLOTH_BYTES } from "./cloisterCloth"
 import { buildCloisterStones } from "./cloisterStones"
 import { createCloisterInk } from "./cloisterInk"
-import { createScreening, playbackClock, readingLengths, screenMarks } from "./cloisterFilm"
+import { createCloisterDaylight, type DaylightDetail } from "./cloisterDaylight"
+import { createScreening, playbackClock, readingLengths, screenMarks, pullBack, worldAt } from "./cloisterFilm"
 import { chapters, contacts, diveProgress, end, type Contact } from "./cloisterCourse"
 import { createCloisterChalk } from "./cloisterChalk"
-import { AERIAL_TARGET } from "./cloisterSpace"
+import { AERIAL_TARGET, aerialDistance } from "./cloisterSpace"
+import { lapOfThePlanet } from "./cloisterLaps"
 import { CloisterTimeline, easedStep } from "./cloisterTimeline"
 
 /** One renderer throughout the film. Reading poses are still images on the GPU:
@@ -55,13 +57,19 @@ export default function CloisterView(props: CloisterSceneProps) {
         controls.enabled = controls.enablePan = controls.enableDamping = false
         controls.rotateSpeed = 0.72
         controls.zoomSpeed = 0.8
-        controls.minDistance = 18
+        controls.minDistance = 25
         controls.minPolarAngle = 0.1
         controls.maxPolarAngle = Math.PI * 0.485
         const actor = new THREE.Group()
         scene.add(actor)
         const stones = buildCloisterStones(scene)
         const ink = createCloisterInk(renderer)
+        // The stone world, if this GPU can draw it. Without it the whole film
+        // plays as the ink drawing.
+        let daylight: ReturnType<typeof createCloisterDaylight> | undefined
+        const drawing = new THREE.WebGLRenderTarget(1, 1, {
+          type: THREE.HalfFloatType, depthBuffer: false,
+        })
         let setting: Awaited<ReturnType<typeof loadCloisterEnvironment>> | undefined
         let runner: Awaited<ReturnType<typeof loadCloisterRunner>> | undefined
         const timeline = new CloisterTimeline(readingLengths)
@@ -74,6 +82,9 @@ export default function CloisterView(props: CloisterSceneProps) {
           width = 1,
           height = 1,
           orbit = false
+        const bufferSize = new THREE.Vector2()
+        // Seconds spent on the planet, for the runner's laps and the rings.
+        let drift = 0, laps = 0
         let stateKey = "",
           orbitRevision = -1,
           wasHidden = document.hidden
@@ -141,6 +152,7 @@ export default function CloisterView(props: CloisterSceneProps) {
           const done = seek ? null : timeline.advance(easedStep(dt, timeline.time, duration, sincePlay))
           const clock = seek ? chapters[seek[0]] + seek[1] : playbackClock(screenMarks[segment] + timeline.time)
           const { pose: p, rise } = sampleShot(clock, width, height, runner.actionDurations, false)
+          if (daylight && !orbit) pullBack(p, clock, width / height)
           if (phase !== "reading" || motion.matches) pointer.set(0,0)
           gaze.lerp(pointer, 1 - Math.exp(-13 * Math.min(dt || 1 / 60, .04)))
           if (gaze.distanceToSquared(pointer) < 1e-6) gaze.copy(pointer)
@@ -187,6 +199,21 @@ export default function CloisterView(props: CloisterSceneProps) {
             camera.rotateZ(p.roll)
             camera.updateProjectionMatrix()
           }
+          // The film is over, but he keeps running: round and round 李.
+          const alive = orbit && !!daylight && !motion.matches
+          if (alive) {
+            tune(now, dt)
+            const lap = lapOfThePlanet(laps, p.position)
+            actor.position.copy(lap.position)
+            actor.rotation.y = lap.yaw
+            const stride = runner.actionDurations.run || 2 / 3
+            runner.sample("run", laps % stride, undefined, { bank: 0, lean: 0, clock: 5.2 + (laps % stride) })
+            // A little larger than life, so he can be followed from orbit.
+            const grown = THREE.MathUtils.smoothstep(laps, 0, 1.2) * (1 - vision)
+            actor.scale.set(1 + .6 * grown, 1 + 1.4 * grown, 1 + .6 * grown)
+            laps += Math.min(dt, .1)
+          } else actor.scale.setScalar(1)
+          if (alive || phase === "playing") drift += Math.min(dt, .1)
           // Keep the ink at its full brightness when viewing the entire drawing.
           const pullback = orbit ? 1 : p.aerialProgress
           fog.near = 9 + 170 * pullback
@@ -203,7 +230,20 @@ export default function CloisterView(props: CloisterSceneProps) {
           const pulse = (now - visionAt) / 1000
           stones.setVision(vision)
           runner.setVision(vision)
-          ink.render(scene, camera, pullback, {
+          const world = worldAt(orbit ? end : clock)
+          const solid = !!daylight && world.reveal === Infinity
+          const mixing = !!daylight && world.reveal > 0
+          // Behind the entry curtain, draw both worlds once so every shader
+          // is compiled before the film starts.
+          const warming = phase === "loading" && !!daylight
+          const drawInk = !solid || vision > 0
+          if (mixing || warming) {
+            renderer.getDrawingBufferSize(bufferSize)
+            if (drawInk && (drawing.width !== bufferSize.x || drawing.height !== bufferSize.y))
+              drawing.setSize(bufferSize.x, bufferSize.y)
+          }
+          if (drawInk) renderer.setRenderTarget(mixing || warming ? drawing : null)
+          if (drawInk) ink.render(scene, camera, pullback, {
             vision,
             pulse,
             // Keep the exact same antialiasing at the transition to still ink.
@@ -214,11 +254,23 @@ export default function CloisterView(props: CloisterSceneProps) {
             deltaSeconds: dt,
             reset: resetBlur || previousShot !== p.shotId,
           })
+          renderer.setRenderTarget(null)
+          if (daylight && (mixing || warming)) {
+            daylight.render(camera, {
+              ...world,
+              vision,
+              drift,
+              clock,
+              motionBlur: phase === "playing" && done === null ? p.motionBlur : 0,
+              deltaSeconds: dt,
+              reset: resetBlur || previousShot !== p.shotId,
+            }, drawInk ? drawing.texture : null)
+          }
           previousShot = p.shotId
           resetBlur = false
           if (done !== null) {
             latest.current.onComplete(done)
-          } else if (phase === "playing") invalidate()
+          } else if (phase === "playing" || alive) invalidate()
           // Keep drawing while the sense fades or its pulse is still moving.
           else if (!gaze.equals(pointer) || (vision > 0 && vision < 1) || (wantVision && pulse < 1.2)) invalidate()
         }
@@ -247,10 +299,7 @@ export default function CloisterView(props: CloisterSceneProps) {
           camera.updateProjectionMatrix()
           controls.target.copy(AERIAL_TARGET)
           camera.lookAt(controls.target)
-          controls.maxDistance = Math.max(
-            117,
-            p.camera.distanceTo(p.target) * 1.25,
-          )
+          controls.maxDistance = p.camera.distanceTo(p.target) * 1.6
           controls.update()
           actor.position.copy(p.position)
           actor.rotation.y = p.yaw
@@ -275,6 +324,7 @@ export default function CloisterView(props: CloisterSceneProps) {
           const nextOrbit = phase === "aerial"
           if (nextOrbit && (!orbit || orbitRevision !== revision)) {
             setAerial()
+            laps = 0
             orbitRevision = revision
           }
           orbit = controls.enabled = nextOrbit
@@ -311,7 +361,7 @@ export default function CloisterView(props: CloisterSceneProps) {
           camera.aspect = width / height
           camera.updateProjectionMatrix()
           if (orbit)
-            controls.maxDistance = Math.max(117, (59 / camera.aspect) * 1.25)
+            controls.maxDistance = aerialDistance(camera.aspect) * 1.6
           invalidate()
         }
         const keydown = (e: KeyboardEvent) => {
@@ -348,6 +398,74 @@ export default function CloisterView(props: CloisterSceneProps) {
               event.pointerType !== "mouse" || motion.matches) return
           pointer.set(2 * event.clientX / width - 1, 1 - 2 * event.clientY / height)
           invalidate()
+        }
+        // Time a finished stone frame behind the entry curtain and keep the most
+        // detailed world this GPU can move. A slow one plays the film in ink.
+        const chooseWorld = async () => {
+          const forced = import.meta.env.DEV
+            ? (window as { __cloisterWorld?: DaylightDetail | "ink" }).__cloisterWorld
+            : undefined
+          canvas.dataset.world = "ink"
+          if (!runner || forced === "ink" || !renderer.extensions.has("EXT_color_buffer_float")) return
+          const small = width < 800 || window.matchMedia("(pointer: coarse)").matches
+          const { pose: p } = sampleShot(chapters[1], width, height, runner.actionDurations, true)
+          actor.position.copy(p.position)
+          actor.rotation.y = p.yaw
+          runner.sample(p.action, p.actionTime, p.blend, p)
+          camera.position.copy(p.camera)
+          camera.clearViewOffset()
+          camera.fov = p.fov
+          camera.lookAt(p.target)
+          camera.updateProjectionMatrix()
+          const pixel = new Uint8Array(4), gl = renderer.getContext()
+          const levels: DaylightDetail[] = forced ? [forced] : small ? ["light"] : ["full", "light"]
+          for (const detail of levels) {
+            const candidate = createCloisterDaylight(renderer, actor, runner, detail)
+            let broken = false
+            renderer.debug.onShaderError = (context, program, vertex, fragment) => {
+              broken = true
+              if (import.meta.env.DEV)
+                console.error(context.getShaderInfoLog(vertex) || context.getShaderInfoLog(fragment) || context.getProgramInfoLog(program))
+            }
+            try {
+              await renderer.compileAsync(candidate.scene, camera)
+              if (disposed || abort.signal.aborted) return candidate.dispose()
+              const paintOnce = () => {
+                candidate.render(camera, { reveal: Infinity, curl: 1, space: 0, drift: 0, night: 0, glyph: 0, vision: 0, clock: 0,
+                  motionBlur: 0, deltaSeconds: 0, reset: true }, null)
+                // Reading a pixel back waits for the GPU to finish.
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+              }
+              paintOnce()
+              let started = performance.now()
+              paintOnce()
+              // Far too slow for either world: don't keep the visitor waiting.
+              if (!forced && performance.now() - started > 160) {
+                candidate.dispose()
+                return
+              }
+              started = performance.now()
+              for (let i = 0; i < 3; i++) paintOnce()
+              const cost = (performance.now() - started) / 3
+              if (!broken && (forced || cost < (detail === "full" ? 26 : 45))) {
+                daylight = candidate
+                // A globe can be turned all the way round; the flat drawing cannot.
+                controls.maxPolarAngle = Math.PI - 0.1
+                canvas.dataset.world = detail
+                // Start near the resolution that will hold a steady frame rate.
+                if (!forced && cost > 13) {
+                  quality = Math.max(0.5, Math.sqrt(13 / cost))
+                  applyPixelRatio()
+                }
+                return
+              }
+            } catch {
+              // Fall through to a lighter world, and finally to ink.
+            } finally {
+              renderer.debug.onShaderError = null
+            }
+            candidate.dispose()
+          }
         }
         const visibility = () => {
           if (document.hidden) {
@@ -403,6 +521,8 @@ export default function CloisterView(props: CloisterSceneProps) {
           chalk?.dispose()
           stones.dispose()
           ink.dispose()
+          daylight?.dispose()
+          drawing.dispose()
           renderer.dispose()
           renderer.forceContextLoss()
           canvas.remove()
@@ -436,6 +556,8 @@ export default function CloisterView(props: CloisterSceneProps) {
             }
             latest.current.onProgress?.(.91)
             await renderer.compileAsync(scene, camera)
+            if (disposed || abort.signal.aborted) return
+            await chooseWorld()
             if (disposed || abort.signal.aborted) return
             latest.current.onProgress?.(.97)
             ready = true

@@ -714,7 +714,7 @@ export default function CinematicPortfolio() {
       {story.phase === "aerial" && (
         <div className="cine-aerial-caption">
           <h2>Santes Creus</h2>
-          <p>Drag to orbit. Scroll or pinch to zoom.</p>
+          <p>Drag to spin. Scroll or pinch to zoom.</p>
           <button
             type="button"
             className="cine-text-button"
@@ -823,7 +823,8 @@ export default function CinematicPortfolio() {
           <p>
             Rubén González Candial / Giravolt.
             <br />
-            Adapted for this portfolio.{" "}
+            Adapted for this portfolio, with the stone, planting and light
+            modelled over the drawing.{" "}
             <a
               href="https://creativecommons.org/licenses/by/4.0/"
               target="_blank"

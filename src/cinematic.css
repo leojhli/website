@@ -448,3 +448,33 @@
 
 /* Hackathon tag next to a project title. */
 .cine-project-list .cine-project-event { display: inline-block; margin-left: 12px; padding: 1px 8px; border: 1px solid #555; border-radius: 999px; color: #999; font: 400 10px/1.6 var(--font-label); letter-spacing: .04em; vertical-align: middle; white-space: nowrap; }
+
+/* The lit courtyard is far brighter than the drawing: hold the type on a
+   broad, even shade instead of a pool of black. */
+.cine-portfolio:has(canvas:is([data-world="full"], [data-world="light"])) .cine-vignette {
+  background: linear-gradient(180deg, #0008, transparent 20%, transparent 70%, #000a);
+}
+.cine-portfolio:has(canvas:is([data-world="full"], [data-world="light"])) .cine-introduction::before {
+  inset: -45vh -40vw -30vh -7.2vw;
+  background: radial-gradient(ellipse at 0% 72%, #000b, #0007 34%, #0003 56%, transparent 72%);
+}
+@media (min-width: 801px) {
+  .cine-portfolio[data-reading="true"]:has(canvas:is([data-world="full"], [data-world="light"])) .cine-vignette {
+    background: linear-gradient(90deg, #000e 0%, #000d 34%, #0009 47%, #0003 60%, transparent 72%),
+      linear-gradient(180deg, #0007, transparent 20%, transparent 78%, #0009);
+  }
+}
+@media (max-width: 800px) {
+  /* On a phone the text sits over the picture itself. */
+  .cine-portfolio[data-reading="true"]:has(canvas:is([data-world="full"], [data-world="light"])) .cine-vignette {
+    background: linear-gradient(180deg, #000d, #000c 55%, #000c 82%, #000e);
+  }
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  .cine-portfolio:has(canvas:is([data-world="full"], [data-world="light"])) .cine-aerial-caption { bottom: 82px; }
+}
+/* Keep the closing caption readable when the rings drift behind it. */
+.cine-portfolio:has(canvas:is([data-world="full"], [data-world="light"])) .cine-aerial-caption::before {
+  content: ""; position: absolute; z-index: -1; inset: -70px -120px -60px -7.2vw; pointer-events: none;
+  background: radial-gradient(ellipse at 22% 55%, #000c, #0008 45%, transparent 72%);
+}
