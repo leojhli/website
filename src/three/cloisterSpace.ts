@@ -1,7 +1,11 @@
 import { MathUtils, Vector3 } from "three"
 
-export const AERIAL_TARGET = new Vector3(.7, 3.8, 5.4)
-export const AERIAL_DIRECTION = new Vector3(.82, .84, 1.06).normalize()
+// The film ends high over the garden, square to the 李 set in its floor.
+export const AERIAL_TARGET = new Vector3(.7, 0, 5.4)
+export const AERIAL_DIRECTION = new Vector3(0, .97, .243).normalize()
+export const AERIAL_FOV = 38
+/** Far enough to hold the courtyard, or the whole character on a phone. */
+export const aerialDistance = (aspect: number) => Math.max(34, 20.5 / aspect)
 
 // All measurements are in the drawing's world coordinates (metres, Y up).
 // These same stone edges determine both the rendered scenery and the foot path.

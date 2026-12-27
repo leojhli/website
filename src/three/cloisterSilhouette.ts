@@ -174,6 +174,13 @@ export function applyCloisterSilhouette(root: THREE.Object3D) {
   const pale = ink.color.clone()
   const gold = new THREE.Color("#ffc24a")
   return {
+    /** Dress the runner for the lit courtyard, or pass null for ink. */
+    setDaylight(materials: ((part: number) => THREE.Material) | null) {
+      meshes.forEach((item, part) => {
+        item.source.material = materials ? materials(part) : fill
+        item.hull.visible = !materials
+      })
+    },
     /** Eagle Vision: the runner's contour turns gold. */
     setVision(amount: number) {
       ink.color.copy(pale).lerp(gold, THREE.MathUtils.clamp(amount, 0, 1))

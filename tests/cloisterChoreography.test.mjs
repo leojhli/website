@@ -191,6 +191,7 @@ test("the finale is one running jump across the garden walls, then the aerial vi
 
 test("the landing rises into the aerial in one take, with the runner in frame as it lifts", async () => {
   const { createFilm } = await server.ssrLoadModule("/src/three/cloisterChoreography.ts")
+  const { aerialDistance } = await server.ssrLoadModule("/src/three/cloisterSpace.ts")
   const { CLOISTER_SEGMENT_DURATIONS: film } = await server.ssrLoadModule("/src/three/cloisterTimeline.ts")
   for (const aspect of [16 / 9, 390 / 844]) {
     const sample = createFilm()
@@ -226,6 +227,8 @@ test("the landing rises into the aerial in one take, with the runner in frame as
     assert.ok(steps[0] < .02 && steps.at(-1) < .02, "it starts and lands at rest")
     const end = sample(3, film[3], aspect)
     assert.equal(end.blend, undefined, "he has come to rest")
-    assert.ok(end.camera.distanceTo(end.target) > 60)
+    // High enough to read 李 in the garden and to see the walls around it.
+    near(end.camera.distanceTo(end.target), aerialDistance(aspect), 1e-3)
+    assert.ok(end.camera.y > 30)
   }
 })

@@ -223,7 +223,7 @@ export async function loadCloisterRunner(
   }
   sample("run", 0)
   parent.add(root)
-  return { root, clips, actionDurations, footfalls, sample, setVision: silhouette.setVision, dispose }
+  return { root, clips, actionDurations, footfalls, sample, setVision: silhouette.setVision, setDaylight: silhouette.setDaylight, dispose }
 }
 
 // Pitch and bank in radians. Rotation gathers speed when the limbs

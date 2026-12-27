@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from "three"
-import { AERIAL_DIRECTION, AERIAL_TARGET, along, type Track } from "./cloisterSpace"
+import { AERIAL_DIRECTION, AERIAL_FOV, AERIAL_TARGET, aerialDistance, along, type Track } from "./cloisterSpace"
 import { chapters, crane, createCourse, drop, end, positionAt, type FilmPose } from "./cloisterCourse"
 import { CLOISTER_SEGMENT_DURATIONS as lengths } from "./cloisterTimeline"
 
@@ -12,7 +12,7 @@ export const readingMarks = [0, 4.4, 7.2, 12.08, end] as const
 // Screen seconds map to the choreography clock, shared by the character,
 // camera, cloth, contacts and dust. Leave room to read the opening dive,
 // accelerate down each straight and ease off for the vault and gap.
-export const screenMarks = [0, 4.32, 6.70, 10.86, 15.92] as const
+export const screenMarks = [0, 4.32, 6.70, 10.86, 17.9] as const
 export const readingLengths = screenMarks.slice(1).map((at, i) => at - screenMarks[i])
 const timing: Track = [
   [0, 0, 0, 0], [.62, drop.launch, 0, 0], [.97, .78, 0, 0],
@@ -30,6 +30,18 @@ export function playbackClock(seconds: number) {
 }
 
 const { smoothstep, lerp, clamp, degToRad } = MathUtils
+
+/** What the world is made of at a moment of the film: the landing knocks the
+ * drawing into stone, and the last climb carries it from dusk into night. */
+export function worldAt(t: number) {
+  const since = t - drop.landing
+  const climb = clamp((t - crane) / (end - crane), 0, 1)
+  return {
+    reveal: since <= 0 ? 0 : since > 2.4 ? Infinity : 3.5 * since + 9 * since ** 2.5,
+    night: smoothstep(climb, .06, .62),
+    glyph: smoothstep(climb, .5, .97),
+  }
+}
 type Shot = {
   id: string
   // The dolly moves relative to a smoothed ground track. Height is absolute:
@@ -204,15 +216,14 @@ export function createFilm() {
       const q = u * u * (3 - 2 * u)
       // Rise immediately above the landing, then arc out over the garden.
       // Matching the final orbit target and roll avoids a handover snap.
-      finish.copy(AERIAL_DIRECTION).multiplyScalar(Math.max(63, 59 / ratio)).add(AERIAL_TARGET)
+      finish.copy(AERIAL_DIRECTION).multiplyScalar(aerialDistance(ratio)).add(AERIAL_TARGET)
       centre.copy(camera)
       const arc = q * (1 - q)
       camera.lerpVectors(centre, finish, q)
-      camera.x -= arc * 33
-      camera.y += arc * 16
-      camera.z += arc * 7
-      target.lerp(AERIAL_TARGET, smoothstep(u, .17, .85))
-      pose.fov = lerp(pose.fov, 44, q)
+      camera.x -= arc * 14
+      camera.y += arc * 8
+      target.lerp(AERIAL_TARGET, smoothstep(u, .14, .8))
+      pose.fov = lerp(pose.fov, AERIAL_FOV, q)
       pose.aerialProgress = q
       pose.motionBlur = .69 * (1 - smoothstep(u, .12, .86))
       pose.air = .24 + .65 * Math.sin(q * Math.PI)

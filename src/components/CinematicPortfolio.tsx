@@ -823,7 +823,8 @@ export default function CinematicPortfolio() {
           <p>
             Rubén González Candial / Giravolt.
             <br />
-            Adapted for this portfolio.{" "}
+            Adapted for this portfolio, with the stone, planting and light
+            modelled over the drawing.{" "}
             <a
               href="https://creativecommons.org/licenses/by/4.0/"
               target="_blank"
